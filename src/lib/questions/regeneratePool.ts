@@ -80,7 +80,7 @@ export async function regenerateModulePool(
   if (mode === 'fill') {
     const { data: existing, error: existingError } = await supabase
       .from('lesson_questions')
-      .select('is_backup, review_status, type, q, opts, ok, answers, keywords, pairs')
+      .select('is_backup, review_status, type, q, opts, ok, answers, keywords, pairs, evidence')
       .eq('module_id', moduleId);
     if (existingError) return { ok: false, error: existingError.message };
     bankRows = existing ?? [];
@@ -187,7 +187,7 @@ export async function regenerateModulePool(
   const validGenerated = unique.kept;
 
   if (validGenerated.length === 0) {
-    return { ok: false, error: unique.dropped.length > 0 ? 'Todo lo generado repetía preguntas que el módulo ya tiene. No se guardó nada.' : 'No se genero ninguna pregunta valida' };
+    return { ok: false, error: unique.dropped.length > 0 ? 'Lo que pasó los filtros repetía preguntas que el módulo ya tiene. No se guardó nada.' : 'No se genero ninguna pregunta valida' };
   }
 
   // Solo 'replace' borra el pool existente; 'fill' agrega a lo que ya hay.
