@@ -324,3 +324,31 @@ Orden: (1) aplicar la migración 104; (2) definir `EVIDENCE_REQUIRED=on` en Verc
 - La cita se verifica contra el **contexto que recibió el generador** (hasta 16 000 caracteres de los fragmentos recuperados), no contra todo el material.
 - Las preguntas ya existentes no tienen cita; auditarlas es una tarea aparte (§14.9).
 - No medido todavía: cuánto sube el respaldo con la verificación tolerante a LaTeX (en la medición del §15.1, 3 preguntas pasaron de «explícita» a «cita no literal» por el formato) ni cuántas preguntas por llamada sobreviven en producción.
+
+## 16. Preguntas repetidas entre llamadas y contra el banco (2026-11-28)
+
+### 16.1 El hueco
+La compuerta de evidencia (§15) solo comparaba las citas **dentro de una llamada** a la IA. Cada generación hace varias (activas y reserva, o una por apertura del módulo) y ninguna miraba lo ya guardado, así que en la tercera tanda ciega se colaron pares casi idénticos.
+
+### 16.2 Qué hace (`src/lib/questions/repeated.ts`, siempre activo, sin IA)
+Se aplica en `/api/generate-questions` y en `regeneratePool`, después de las compuertas de evidencia y de calificación. Compara lo nuevo entre sí y con el banco del módulo (lo servible y lo rechazado). En modo «reemplazar» solo compara dentro de la tanda, porque el banco viejo se borra.
+
+| Es repetida si… | |
+|---|---|
+| el enunciado es prácticamente idéntico | |
+| tiene la misma respuesta y un enunciado parecido | |
+| tiene la misma respuesta y se apoya en la misma cita | no vale para verdadero/falso |
+| es de emparejar y comparte al menos 3 de cada 4 conceptos | |
+
+No es repetida si las cifras del enunciado difieren, si la respuesta es otra (salvo enunciado idéntico) o si son verdadero/falso con valores opuestos. Los minijuegos no se comparan. Si en la ruta del estudiante lo nuevo no alcanza para una lección, se completa con lo que el módulo ya tenía.
+
+### 16.3 Medición sobre el banco guardado (solo lectura, 2026-11-28)
+543 preguntas clásicas no rechazadas de clases reales (se excluyeron las sintéticas de carga): la regla habría descartado **39 (7,2 %)**, en 22 de 30 módulos: 12 por enunciado, 14 por respuesta y enunciado, 5 por respuesta y cita, 8 de emparejar (6 con los mismos conceptos y 2 con 3 de cada 4 o más).
+
+Comparar solo el enunciado se equivocaba en las dos direcciones: preguntas con el mismo molde y respuestas 1 y −1 se parecían 0,85; dos formulaciones del mismo hecho, con la misma cita, se parecían 0,07.
+
+### 16.4 Límites
+- La revisión de los descartes la hizo quien escribió la regla, no el profesor; los umbrales se ajustaron mirando esos mismos datos.
+- No se midió cuántas repetidas se escapan (dos formulaciones sin cita guardada y con poco texto en común no se detectan).
+- No se ha medido con una generación nueva cuántas descarta ni su costo en llamadas.
+- Las repetidas que **ya están** en el banco no se tocan.

@@ -140,13 +140,15 @@ describe('cableado: la compuerta va ANTES de guardar, en los dos caminos de gene
     const src = read('src/app/api/generate-questions/route.ts');
     expect(src).toContain("import { gateGenerated, logGateResult } from '@/lib/jev/runtimeGate';");
     expect(src).toContain('const gate = gateGenerated(evGate.kept);');
-    expect(src).toContain('const validGenerated = gate.kept;');
+    // lo que pasa la compuerta se filtra ademas de repetidas; solo ese resultado se guarda
+    expect(src).toContain('dropRepeated(gate.kept,');
+    expect(src).toContain('const validGenerated = unique.kept;');
     // y lo descartado se registra (sin esto nadie sabria cuantas preguntas imposibles genera la IA)
     expect(src).toContain("logGateResult('GENERATE', { moduleId }, gate);");
     expect(src.indexOf("logGateResult('GENERATE'")).toBeGreaterThan(src.indexOf('gateGenerated(evGate.kept)'));
     expect(src.indexOf('gateGenerated(evGate.kept)')).toBeLessThan(src.indexOf(".from('lesson_questions').insert(rows)"));
     // despues de la compuerta ya no se usa nada sin filtrar
-    const after = src.slice(src.indexOf('const validGenerated = gate.kept;'));
+    const after = src.slice(src.indexOf('const validGenerated = unique.kept;'));
     expect(after).not.toContain('structurallyValid');
     expect(after).not.toContain('onConfig');
   });
