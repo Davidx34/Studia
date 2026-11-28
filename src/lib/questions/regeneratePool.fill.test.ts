@@ -163,6 +163,39 @@ describe('cableado en la interfaz del profesor', () => {
   });
 });
 
+// Preguntas repetidas entre las dos llamadas a la IA (activas y reserva) y contra lo ya guardado.
+import { callCohere } from '@/lib/questions/cohereGeneration';
+describe('sin preguntas repetidas', () => {
+  const same = () => ({ type: 'multiple_choice', q: '¿Qué mide la tasa marginal de sustitución?', opts: ['A. uno', 'B. dos', 'C. tres', 'D. cuatro'], ok: 0, exp: 'explicacion', concept_tag: 'concepto' });
+  const bothBatches = () => vi.mocked(callCohere).mockResolvedValueOnce([same()]).mockResolvedValueOnce([same()]);
+
+  it('las dos tandas devuelven lo mismo: se guarda una sola vez, como activa', async () => {
+    bothBatches();
+    const { supabase, log } = fakeSupabase([]);
+    const r = await regenerateModulePool(supabase, 'm1', { mode: 'fill' });
+    expect(r).toMatchObject({ ok: true, active: 1, backup: 0 });
+    expect(log.inserted).toHaveLength(1);
+    expect(log.inserted[0].is_backup).toBe(false);
+  });
+
+  it("en 'fill', lo que ya esta en el banco no se vuelve a guardar", async () => {
+    bothBatches();
+    const { supabase, log } = fakeSupabase([{ ...same(), is_backup: false, review_status: 'approved' }]);
+    const r = await regenerateModulePool(supabase, 'm1', { mode: 'fill' });
+    expect(r.ok).toBe(false);
+    expect(r.error).toContain('repetía');
+    expect(log.inserted).toEqual([]);
+  });
+
+  it("en 'replace' el banco viejo se borra: no cuenta como repetido", async () => {
+    bothBatches();
+    const { supabase, log } = fakeSupabase([{ ...same(), is_backup: false, review_status: 'approved' }]);
+    const r = await regenerateModulePool(supabase, 'm1', { mode: 'replace' });
+    expect(r).toMatchObject({ ok: true, active: 1 });
+    expect(log.inserted).toHaveLength(1);
+  });
+});
+
 // Criterio del profesor (2026-11-11): sin material suficiente NO se genera.
 import { hasEnoughMaterial, MIN_MATERIAL_CHARS } from '@/lib/questions/cohereGeneration';
 describe('guarda de material suficiente', () => {

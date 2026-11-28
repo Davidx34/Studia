@@ -93,7 +93,8 @@ describe('regenerateModulePool con la compuerta JEV', () => {
     expect(log.inserted.every((x) => /Ambigua/.test(x.q))).toBe(true);
   });
   it('un lote bueno pasa entero (la compuerta no estorba a lo normal)', async () => {
-    gen.make = (count) => Array.from({ length: count }, (_, i) => good(i));
+    // cada llamada devuelve preguntas distintas (dos llamadas con las mismas preguntas serian repetidas y se descartan)
+    gen.make = (count, callNo) => Array.from({ length: count }, (_, i) => good(callNo * 100 + i));
     const { supabase, log } = fakeSupabase();
     const r = await regenerateModulePool(supabase, 'm1', { mode: 'replace' });
     // la tanda activa pide las 10 clasicas MAS los minijuegos que la clase permite (el generador simulado los devuelve como clasicas)

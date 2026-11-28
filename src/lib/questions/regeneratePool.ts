@@ -12,7 +12,8 @@ import { isValidQuestion } from '@/lib/lesson/validateQuestion';
 import { getRagContext, normalizeGeneratedQuestion, callCohere, hasGenerationProvider, hasEnoughMaterial } from '@/lib/questions/cohereGeneration';
 import { getOrCreateModuleConcepts, conceptTaxonomyPromptBlock } from '@/lib/questions/conceptTaxonomy';
 import { resolveQuestionCount, countServable, planFill } from '@/lib/questions/poolPlan';
-import { resolveConfig, resolveMinigames, enforceAllowedTypes, buildGenerationPrompt } from '@/lib/questions/generationConfig';
+import { resolveConfig, resolveMinigames, enforceAllowedTypes, buildGenerationPrompt, allowedTypeSet } from '@/lib/questions/generationConfig';
+import { bankReferences, dropRepeated, repeatedSummary } from '@/lib/questions/repeated';
 import { loadStyleAndMemoryBlock } from '@/lib/aiLearning/classMemory';
 import { evidenceColumns, gateEvidence, withEvidenceBlock } from '@/lib/aiLearning/evidenceGate';
 import { doctrineEnabled } from '@/lib/aiLearning/doctrine';
@@ -74,12 +75,15 @@ export async function regenerateModulePool(
   let activeCount = questionCount;
   let backupCount = questionCount; // reserva = 100% extra, per Mejora Estructural 2
   let existingBackup = 0;
+  // Lo que lo nuevo no debe repetir. En 'replace' el banco se borra, asi que solo se compara dentro de la tanda.
+  let bankRows: any[] = [];
   if (mode === 'fill') {
     const { data: existing, error: existingError } = await supabase
       .from('lesson_questions')
-      .select('is_backup, review_status')
+      .select('is_backup, review_status, type, q, opts, ok, answers, keywords, pairs')
       .eq('module_id', moduleId);
     if (existingError) return { ok: false, error: existingError.message };
+    bankRows = existing ?? [];
     const have = countServable(existing ?? []);
     const plan = planFill(questionCount, have);
     if (plan.complete) return { ok: true, active: 0, backup: 0, skipped: true };
@@ -172,12 +176,18 @@ export async function regenerateModulePool(
     return gate.kept;
   };
 
-  const activeQuestions = normalizeValidate(activeBatch);
-  const backupQuestions = normalizeValidate(backupBatch);
-  const validGenerated = [...activeQuestions, ...backupQuestions];
+  const activeValid = normalizeValidate(activeBatch);
+  const backupValid = normalizeValidate(backupBatch);
+  // Las dos tandas salen de llamadas distintas a la IA: se comparan juntas (y con el banco al completar). Gana la primera, o sea la activa.
+  const unique = dropRepeated([...activeValid, ...backupValid], bankReferences(bankRows, allowedTypeSet(config)));
+  if (unique.dropped.length > 0) console.warn('[REGENERATE_REPEATED_QUESTIONS]', { moduleId, ...repeatedSummary(unique.dropped) });
+  const isActive = new Set<any>(activeValid);
+  const activeQuestions = unique.kept.filter((q: any) => isActive.has(q));
+  const backupQuestions = unique.kept.filter((q: any) => !isActive.has(q));
+  const validGenerated = unique.kept;
 
   if (validGenerated.length === 0) {
-    return { ok: false, error: 'No se genero ninguna pregunta valida' };
+    return { ok: false, error: unique.dropped.length > 0 ? 'Todo lo generado repetía preguntas que el módulo ya tiene. No se guardó nada.' : 'No se genero ninguna pregunta valida' };
   }
 
   // Solo 'replace' borra el pool existente; 'fill' agrega a lo que ya hay.

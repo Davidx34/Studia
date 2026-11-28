@@ -28,6 +28,7 @@ import {
 import { getOrCreateModuleConcepts, conceptTaxonomyPromptBlock } from '@/lib/questions/conceptTaxonomy';
 import { withGenerationLock } from '@/lib/questions/generationLock';
 import { servableQuestions, drawQuestions } from '@/lib/questions/poolServing';
+import { bankReferences, dropRepeated, repeatedSummary } from '@/lib/questions/repeated';
 import { startLessonAttempt } from '@/lib/grading/lessonAttempt';
 import { checkLessonAccess } from '@/lib/blueprint/lessonAccess';
 import { questionBank } from '@/lib/grading/bankAccess';
@@ -162,6 +163,8 @@ export async function POST(req: NextRequest) {
     }
 
     // 1. Intentar servir del cache (rapido, sin llamar a Cohere).
+    // Lo que el modulo ya tiene guardado: si hay que generar, lo nuevo no debe repetirlo.
+    let bankRows: any[] = [];
     if (moduleId && supabase) {
       // Solo si el usuario ve el modulo se lee el banco con la llave de servicio; si no, con su propio cliente (la RLS no le devuelve nada).
       const bank = moduleVisible ? questionBank(supabase) : supabase;
@@ -169,6 +172,7 @@ export async function POST(req: NextRequest) {
         .from('lesson_questions')
         .select('*')
         .eq('module_id', moduleId);
+      bankRows = cached ?? [];
 
       // El estudiante sortea entre TODO el pool que sirve: preguntas activas y de
       // reserva, sin las rechazadas. Un cambio de configuracion (p.ej. apagar un
@@ -261,7 +265,10 @@ export async function POST(req: NextRequest) {
     if (evGate.dropped > 0) console.warn('[EVIDENCE_GATE]', { moduleId, sinEvidencia: evGate.droppedNoEvidence, citaNoLiteral: evGate.droppedNotLiteral });
     const gate = gateGenerated(evGate.kept);
     logGateResult('GENERATE', { moduleId }, gate);
-    const validGenerated = gate.kept;
+    // Sin repetidas: ni entre las de esta tanda ni contra el banco del modulo (src/lib/questions/repeated.ts).
+    const unique = dropRepeated(gate.kept, bankReferences(bankRows, allowedTypeSet(config)));
+    if (unique.dropped.length > 0) console.warn('[REPEATED_QUESTIONS]', { moduleId, ...repeatedSummary(unique.dropped) });
+    const validGenerated = unique.kept;
 
     // 3. Guardar lo generado en el cache para las proximas aperturas (best-effort),
     // y recuperar los ids asignados por la base para poder trackear intentos.
@@ -292,7 +299,11 @@ export async function POST(req: NextRequest) {
     }
 
     // El estudiante solo ve SERVE_COUNT, aunque se hayan generado/guardado mas.
-    const toServe = moduleId ? shuffle(generatedWithIds).slice(0, SERVE_COUNT) : generatedWithIds;
+    const fresh = moduleId ? shuffle(generatedWithIds).slice(0, SERVE_COUNT) : generatedWithIds;
+    // Si lo nuevo no alcanza (por repetido o descartado), se completa con lo que el modulo ya tenia y puede servirse.
+    const toServe = moduleId && fresh.length < SERVE_COUNT
+      ? [...fresh, ...drawQuestions(servableQuestions(bankRows, allowedTypeSet(config)), SERVE_COUNT - fresh.length)]
+      : fresh;
     const [served] = moduleId && supabase ? await Promise.all([startLessonAttempt(authedClient, moduleId, toServe), markLessonInProgress(authedClient, moduleId)]) : [{ questions: toServe }];
     return NextResponse.json({ ...served, cached: false });
     });
