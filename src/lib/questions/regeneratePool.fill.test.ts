@@ -50,7 +50,10 @@ function fakeSupabase(existing: { is_backup: boolean; review_status: string }[],
       }
       // lesson_questions
       return {
-        select: () => ({ eq: async () => ({ data: existing, error: null }) }),
+        select: (cols: string) => {
+          const wanted = cols.split(',').map((c) => c.trim());
+          return { eq: async () => ({ data: existing.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => wanted.includes(k)))), error: null }) };
+        },
         delete: () => ({
           eq: async () => {
             log.deletes++;
@@ -184,6 +187,18 @@ describe('sin preguntas repetidas', () => {
     const r = await regenerateModulePool(supabase, 'm1', { mode: 'fill' });
     expect(r.ok).toBe(false);
     expect(r.error).toContain('repetía');
+    expect(log.inserted).toEqual([]);
+  });
+
+  // Fallo real (2026-11-28): la consulta del banco no pedia la cita y la regla «misma respuesta y misma cita» nunca actuaba al completar.
+  it("en 'fill', otra pregunta sobre la misma cita y con la misma respuesta tampoco se guarda", async () => {
+    const evidence = 'La mitocondria produce la mayor parte de la energia quimica que la celula utiliza';
+    const stored = { ...same(), q: '¿Cuál es el papel del orgánulo descrito en la lectura?', evidence, is_backup: false, review_status: 'approved' };
+    const fresh = { ...same(), evidence };
+    vi.mocked(callCohere).mockResolvedValueOnce([fresh]).mockResolvedValueOnce([]);
+    const { supabase, log } = fakeSupabase([stored]);
+    const r = await regenerateModulePool(supabase, 'm1', { mode: 'fill' });
+    expect(r.ok).toBe(false);
     expect(log.inserted).toEqual([]);
   });
 
