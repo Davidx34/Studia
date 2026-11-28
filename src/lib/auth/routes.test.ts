@@ -19,6 +19,13 @@ describe('isPublicAsset', () => {
     expect(isPublicAsset('/tonito/happy.png')).toBe(true);
   });
 
+  it('deja publico el archivo auxiliar del service worker, y solo ese .js', () => {
+    expect(isPublicAsset('/swe-worker-ab00d3c7d2d59769.js')).toBe(true);
+    for (const p of ['/swe-worker-.js', '/swe-worker-a/b.js', '/swe-worker-abc.json', '/otro.js', '/dashboard/swe-worker-abc.js']) {
+      expect(isPublicAsset(p)).toBe(false);
+    }
+  });
+
   it('no abre rutas de la app ni de la API', () => {
     for (const p of ['/', '/dashboard', '/teacher/dashboard', '/api/lessons', '/api/tonito/chat', '/my-classes', '/login']) {
       expect(isPublicAsset(p)).toBe(false);
@@ -38,7 +45,7 @@ describe('isPublicAsset', () => {
 describe('middleware sin sesion', () => {
   const run = (path: string) => middleware(new NextRequest(`http://localhost:3000${path}`));
 
-  it.each(['/manifest.json', '/icons/icon-192.png', '/tonito/happy.png'])(
+  it.each(['/manifest.json', '/icons/icon-192.png', '/tonito/happy.png', '/swe-worker-ab00d3c7d2d59769.js'])(
     'deja pasar %s (sin redirigir a /login)',
     async (path) => {
       const res = await run(path);

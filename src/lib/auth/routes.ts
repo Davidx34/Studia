@@ -1,3 +1,5 @@
+import { SWE_WORKER_PATH } from '../pwa/precache';
+
 // Rutas de autenticacion y rutas publicas, compartidas por el middleware y sus
 // tests. Antes estaban escritas a mano (dos veces) dentro de middleware.ts.
 
@@ -35,6 +37,8 @@ export function isPublicAsset(pathname: string): boolean {
   if (pathname.includes('..')) return false;
   return (
     PUBLIC_ASSET_EXACT.includes(pathname) ||
+    // El service worker carga este archivo tambien sin sesion; redirigido a /login, el navegador guardaba esa pagina como si fuera el codigo.
+    SWE_WORKER_PATH.test(pathname) ||
     PUBLIC_ASSET_PREFIXES.some((p) => pathname.startsWith(p) && pathname.length > p.length)
   );
 }

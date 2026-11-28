@@ -13,6 +13,7 @@ import {
   CacheableResponsePlugin,
   BackgroundSyncPlugin,
 } from 'serwist';
+import { OFFLINE_URL, refreshWorkerRevision, withOfflinePage } from '../lib/pwa/precache';
 
 declare global {
   interface WorkerGlobalScope extends SerwistGlobalConfig {
@@ -51,7 +52,7 @@ const supabaseWriteSyncPlugin = new BackgroundSyncPlugin('studia-writes-queue', 
 });
 
 const serwist = new Serwist({
-  precacheEntries: self.__SW_MANIFEST,
+  precacheEntries: withOfflinePage(refreshWorkerRevision(self.__SW_MANIFEST)),
   skipWaiting: true,
   clientsClaim: true,
   navigationPreload: true,
@@ -170,7 +171,7 @@ const serwist = new Serwist({
   fallbacks: {
     entries: [
       {
-        url: '/offline',
+        url: OFFLINE_URL,
         matcher({ request }) {
           return request.destination === 'document';
         },
