@@ -70,7 +70,8 @@ Devuelve:
 REGLAS
 - NO inventes: si el texto no lo menciona, no lo incluyas. No agregues conocimiento externo.
 - Incluye en "conceptos" TODO lo que el texto nombra y de lo que dice algo (lugares, pueblos, personas, instituciones, cosas estudiadas, partes), también lo secundario, con importancia baja. Todo nombre que uses en "relaciones" debe estar en "conceptos".
-- "nombre" es el sustantivo tal como lo escribe el texto: no le añadas adjetivos ni lo conviertas en una acción o un suceso («Atenas», no «Fundación de Atenas»; «el consejo», no «Consejo Ateniense»).
+- "nombre" es la expresión COMPLETA con que el texto lo llama, con las palabras que lo distinguen de otros parecidos: «revolución industrial», no «revolución»; «imperio bizantino», no «imperio»; «célula vegetal», no «célula». Un nombre que podría ser de varias cosas distintas está incompleto.
+- No inventes nombres que el texto no usa ni conviertas un lugar o una persona en una acción («Atenas», no «Fundación de Atenas»). Sin artículo al principio y sin fechas entre paréntesis.
 - Solo relaciones que el texto deje ver (los dos conceptos aparecen juntos).
 - Todo es texto plano: sin HTML, sin Markdown, sin LaTeX.
 - Prefiere pocos conceptos bien definidos a muchos vagos.
