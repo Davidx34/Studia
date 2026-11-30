@@ -10,14 +10,14 @@ function requireEdges(edges: Edge[]): Edge[] {
 
 // Orden de estudio: primero lo que no necesita nada, luego lo que depende de eso (Kahn). Lo que queda atrapado en un ciclo se devuelve aparte.
 export function studyOrder(keys: string[], edges: Edge[]): { order: string[]; cyclic: string[] } {
-  const pending: Record<string, number> = {};
-  const dependents: Record<string, string[]> = {};
-  const known: Record<string, true> = {};
+  const pending: Record<string, number> = Object.create(null);
+  const dependents: Record<string, string[]> = Object.create(null);
+  const known: Record<string, true> = Object.create(null);
   for (const k of keys) {
     known[k] = true;
     pending[k] = 0;
   }
-  const seen: Record<string, true> = {};
+  const seen: Record<string, true> = Object.create(null);
   for (const e of requireEdges(edges)) {
     if (!known[e.from] || !known[e.to] || e.from === e.to) continue;
     const id = e.from + '\u0000' + e.to;
@@ -37,7 +37,7 @@ export function studyOrder(keys: string[], edges: Edge[]): { order: string[]; cy
     }
     ready = next.sort();
   }
-  const done: Record<string, true> = {};
+  const done: Record<string, true> = Object.create(null);
   order.forEach((k) => {
     done[k] = true;
   });
@@ -51,7 +51,7 @@ export function breakCycles(keys: string[], edges: Edge[]): { edges: Edge[]; rem
   for (let guard = 0; guard < edges.length + 1; guard++) {
     const { cyclic } = studyOrder(keys, current);
     if (cyclic.length === 0) break;
-    const inCycle: Record<string, true> = {};
+    const inCycle: Record<string, true> = Object.create(null);
     cyclic.forEach((k) => {
       inCycle[k] = true;
     });
@@ -71,9 +71,9 @@ export function breakCycles(keys: string[], edges: Edge[]): { edges: Edge[]; rem
 
 // Todo lo que hay que saber antes de un concepto (cierre transitivo de 'requiere'), en orden de estudio. No incluye al propio concepto.
 export function prerequisitesOf(graph: Graph, key: string): string[] {
-  const requires: Record<string, string[]> = {};
+  const requires: Record<string, string[]> = Object.create(null);
   for (const e of requireEdges(graph.edges)) (requires[e.from] = requires[e.from] ?? []).push(e.to);
-  const seen: Record<string, true> = {};
+  const seen: Record<string, true> = Object.create(null);
   const stack = (requires[key] ?? []).slice();
   while (stack.length > 0) {
     const k = stack.pop() as string;
@@ -95,10 +95,10 @@ export interface ConceptIndex {
 }
 
 export function buildIndex(concepts: Concept[]): ConceptIndex {
-  const postings: Record<string, { key: string; w: number }[]> = {};
-  const docFreq: Record<string, number> = {};
+  const postings: Record<string, { key: string; w: number }[]> = Object.create(null);
+  const docFreq: Record<string, number> = Object.create(null);
   for (const c of concepts) {
-    const weights: Record<string, number> = {};
+    const weights: Record<string, number> = Object.create(null);
     for (const w of words(c.name)) weights[w] = Math.max(weights[w] ?? 0, 3);
     for (const w of words(c.formula)) weights[w] = Math.max(weights[w] ?? 0, 2);
     for (const w of words(c.definition)) weights[w] = Math.max(weights[w] ?? 0, 1);
@@ -107,7 +107,7 @@ export function buildIndex(concepts: Concept[]): ConceptIndex {
       docFreq[w] = (docFreq[w] ?? 0) + 1;
     }
   }
-  const idf: Record<string, number> = {};
+  const idf: Record<string, number> = Object.create(null);
   const n = concepts.length;
   for (const w of Object.keys(docFreq)) idf[w] = Math.log(1 + (n - docFreq[w] + 0.5) / (docFreq[w] + 0.5));
   return { postings, idf, size: n };
@@ -123,10 +123,10 @@ export interface Hit {
 export function searchConcepts(index: ConceptIndex, query: string, limit: number = 5): Hit[] {
   const qs = words(query);
   if (qs.length === 0) return [];
-  const uniq: Record<string, true> = {};
+  const uniq: Record<string, true> = Object.create(null);
   const terms = qs.filter((w) => (uniq[w] ? false : (uniq[w] = true)));
   let total = 0;
-  const acc: Record<string, number> = {};
+  const acc: Record<string, number> = Object.create(null);
   for (const w of terms) {
     const idf = index.idf[w] ?? Math.log(1 + index.size + 0.5);
     total += idf * 3;

@@ -94,7 +94,7 @@ export function parseRequirements(text: string): RequirementsParse {
     return { ok: false, reason: 'noFit', message: motivo || 'Lo pedido no es un experimento numérico que se pueda simular.' };
   }
   if (!Array.isArray(parsed.requisitos)) return { ok: false, reason: 'unparseable', message: 'La IA no devolvió una lista de requisitos.' };
-  const seen: Record<string, true> = {};
+  const seen: Record<string, true> = Object.create(null);
   const requirements: Requirement[] = [];
   for (const r of parsed.requisitos) {
     if (!isObj(r)) continue;
@@ -113,12 +113,12 @@ export function parseRequirements(text: string): RequirementsParse {
 
 // Los conceptos de la memoria que cubren los requisitos y sus prerrequisitos (lo que la IA debe usar), completando con los mas importantes si son pocos.
 export function relevantConcepts(graph: Graph, coverage: Coverage): Concept[] {
-  const byKey: Record<string, Concept> = {};
+  const byKey: Record<string, Concept> = Object.create(null);
   graph.concepts.forEach((c) => {
     byKey[c.key] = c;
   });
   const picked: Concept[] = [];
-  const seen: Record<string, true> = {};
+  const seen: Record<string, true> = Object.create(null);
   const add = (key: string) => {
     const c = byKey[key];
     if (c && !seen[key] && picked.length < DESIGN_LIMITS.relevant) {
@@ -183,7 +183,7 @@ Responde SOLO con un JSON válido con esta forma:
 // Resuelve las citas del modelo contra la memoria: solo cuentan los conceptos que existen; las cita se reemplazan por los nombres canonicos de la memoria.
 export function resolveEvidence(graph: Graph, coverage: Coverage, cited: string[]): Evidence[] {
   const index = buildIndex(graph.concepts);
-  const byKey: Record<string, Concept> = {};
+  const byKey: Record<string, Concept> = Object.create(null);
   graph.concepts.forEach((c) => {
     byKey[c.key] = c;
   });
