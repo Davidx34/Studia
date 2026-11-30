@@ -12,7 +12,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { BookOpen, Search, ChevronLeft, ChevronRight, Minus, Plus, Sparkles } from 'lucide-react';
 import { MaterialViewer } from './MaterialViewer';
-import { AudioBook } from './AudioBook';
+import { ListenPanel } from './ListenPanel';
 import { viewerKind, KIND_LABEL } from '@/lib/materials/viewer';
 
 interface MaterialSummary {
@@ -276,7 +276,7 @@ export function LibraryClient({
               {tab === 'original' && viewerKind(selected) !== 'apuntes' && <MaterialViewer key={selected.id} material={selected} />}
 
               {tab === 'audio' && loadingChunks && <p className="text-fg-muted text-sm">Cargando contenido…</p>}
-              {tab === 'audio' && !loadingChunks && <AudioBook key={selected.id} materialId={selected.id} chunks={chunks} />}
+              {tab === 'audio' && !loadingChunks && <ListenPanel key={selected.id} materialId={selected.id} chunks={chunks} />}
 
               {tab === 'lectura' && loadingChunks && <p className="text-fg-muted text-sm">Cargando contenido…</p>}
               {tab === 'lectura' && !loadingChunks && chunks.length === 0 && (

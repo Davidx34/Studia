@@ -53,6 +53,15 @@ export const QUOTA_POLICIES = {
       { seconds: 86400, limit: 80 },
     ],
   },
+  // Audio de materiales: cada peticion es una tanda de ~45 s; un material largo encadena varias.
+  audioGenerate: {
+    bucket: 'audio.gen',
+    rules: [
+      { seconds: 60, limit: 6 },
+      { seconds: 3600, limit: 150 },
+      { seconds: 86400, limit: 600 },
+    ],
+  },
   // Sugerencias del panel del profesor: una llamada (dos si la primera no sirve) por clic.
   teacherInsights: {
     bucket: 'teacher.ideas',

@@ -17,6 +17,7 @@ import {
   Clock,
   Link as LinkIcon,
   Sparkles,
+  Headphones,
 } from 'lucide-react';
 import { MIME_INFO } from '@/lib/materials/constants';
 import { formatBytes } from '@/lib/materials/file-helpers';
@@ -26,6 +27,7 @@ import {
   deleteMaterial,
 } from '@/lib/actions/materials';
 import type { TeachingMaterial } from '@/types/database';
+import AudioGenerator from './AudioGenerator';
 import { describeExtraction } from '@/lib/materials/extractionLabel';
 import { isStalledProcessing } from '@/lib/materials/processingState';
 
@@ -70,6 +72,9 @@ function MaterialRow({
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(material.display_name ?? material.filename);
   const [busy, setBusy] = useState(false);
+  const [audioOpen, setAudioOpen] = useState(false);
+  // Solo hay algo que leer si el material quedo procesado y tiene texto.
+  const canNarrate = material.processing_status === 'completed' && (material.chunk_count ?? 0) > 0;
 
   const isExternal = material.source_type !== 'file';
   const mimeInfo = material.mime_type
@@ -192,6 +197,18 @@ function MaterialRow({
             {extraction.tone === 'warn' ? '⚠' : '✓'} {extraction.text}
           </p>
         )}
+
+        {canNarrate && (
+          <button
+            type="button"
+            aria-expanded={audioOpen}
+            onClick={() => setAudioOpen((o) => !o)}
+            className="mt-1 inline-flex min-h-[44px] items-center gap-1.5 text-xs font-semibold text-primary-text"
+          >
+            <Headphones aria-hidden="true" className="w-3.5 h-3.5" /> Audiolibro con IA
+          </button>
+        )}
+        {canNarrate && audioOpen && <AudioGenerator materialId={material.id} />}
       </div>
 
       <StatusBadge status={material.processing_status} stalled={stalled} />
