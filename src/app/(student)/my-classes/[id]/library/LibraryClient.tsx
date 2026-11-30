@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
 import { BookOpen, Search, ChevronLeft, ChevronRight, Minus, Plus, Sparkles } from 'lucide-react';
 import { MaterialViewer } from './MaterialViewer';
+import { AudioBook } from './AudioBook';
 import { viewerKind, KIND_LABEL } from '@/lib/materials/viewer';
 
 interface MaterialSummary {
@@ -71,8 +72,8 @@ export function LibraryClient({
   const [processedByChunk, setProcessedByChunk] = useState<Map<string, ProcessedChunk>>(new Map());
   const [processing, setProcessing] = useState(false);
   const [showFullText, setShowFullText] = useState(false);
-  // 'original': el archivo o video tal como es. 'lectura': el texto por secciones con su resumen.
-  const [tab, setTab] = useState<'original' | 'lectura'>('original');
+  // 'original': el archivo o video tal como es. 'lectura': el texto por secciones con su resumen. 'audio': ese texto leido en voz alta.
+  const [tab, setTab] = useState<'original' | 'lectura' | 'audio'>('original');
 
   const filteredMaterials = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -255,7 +256,7 @@ export function LibraryClient({
               <h2 className="text-lg text-fg font-bold break-words">{selected.display_name}</h2>
 
               <div role="tablist" aria-label="Formas de ver el material" className="flex gap-1 border-b border-line">
-                {([['original', viewerKind(selected) === 'video' ? 'Video' : 'Original'], ['lectura', 'Lectura guiada']] as const)
+                {([['original', viewerKind(selected) === 'video' ? 'Video' : 'Original'], ['lectura', 'Lectura guiada'], ['audio', 'Escuchar']] as const)
                   .filter(([id]) => (id === 'original' ? viewerKind(selected) !== 'apuntes' : loadingChunks || chunks.length > 0))
                   .map(([id, label]) => (
                     <button
@@ -273,6 +274,9 @@ export function LibraryClient({
               </div>
 
               {tab === 'original' && viewerKind(selected) !== 'apuntes' && <MaterialViewer key={selected.id} material={selected} />}
+
+              {tab === 'audio' && loadingChunks && <p className="text-fg-muted text-sm">Cargando contenido…</p>}
+              {tab === 'audio' && !loadingChunks && <AudioBook key={selected.id} materialId={selected.id} chunks={chunks} />}
 
               {tab === 'lectura' && loadingChunks && <p className="text-fg-muted text-sm">Cargando contenido…</p>}
               {tab === 'lectura' && !loadingChunks && chunks.length === 0 && (
