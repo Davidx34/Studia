@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fs from 'fs';
 import path from 'path';
 import { CLASSIC_TYPES, evidenceColumns, evidenceRequired, gateEvidence, stripEvidence, withEvidenceBlock } from './evidenceGate';
+import { rowToQuestion } from '@/lib/questions/poolServing';
 import { EVIDENCE_PROMPT_BLOCK, plainMath, quoteInMaterial, indexForQuotes } from './evidence';
 
 const read = (f: string) => fs.readFileSync(path.join(process.cwd(), f), 'utf8').replace(/\r\n/g, '\n');
@@ -68,7 +69,9 @@ describe('cableado', () => {
   });
   it('lo que se sirve al estudiante pasa por stripEvidence (la cita contiene la respuesta)', () => {
     expect(route).toContain('validGenerated.map(stripEvidence)');
-    expect(route).toContain('...stripEvidence(q), id: inserted[i].id');
+    // Lo guardado se sirve con rowToQuestion, que no copia la cita.
+    expect(rowToQuestion({ id: '1', type: 'multiple_choice', q: 'p', evidence: 'secreto', evidence_status: 'verified' })).not.toHaveProperty('evidence');
+    expect(route).toContain('return respond(ready());');
   });
   it('la migracion 104 es aditiva, nullable y acotada', () => {
     const sql = read('supabase/migrations/104_evidencia_en_preguntas.sql');

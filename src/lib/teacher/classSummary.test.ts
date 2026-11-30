@@ -30,6 +30,11 @@ describe('stageSummaries', () => {
     expect(revisar.warning).toBe('1 pregunta espera tu decisión');
     expect(revisar.done).toBe(false);
   });
+  it('avisa los modulos que no llegan a las aprobadas necesarias para dominarlos', () => {
+    const revisar = stageSummaries({ ...FULL, modulesShort: 3 })[2];
+    expect(revisar.done).toBe(false);
+    expect(revisar.warning).toBe('3 módulos no tienen las 5 aprobadas que hacen falta para dominarlo');
+  });
   it('modulos que nadie ve no cuentan como planeado', () => {
     expect(stageSummaries({ ...FULL, modulesVisible: 0 })[1].done).toBe(false);
   });

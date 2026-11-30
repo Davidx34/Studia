@@ -25,6 +25,7 @@ interface ReviewQuestion {
   game_type: string | null;
   game_data: unknown;
   review_reason: string | null;
+  review_status?: string | null;
   /** Cita literal del material que respalda la respuesta (la guarda la generacion con evidencia obligatoria). */
   evidence?: string | null;
   evidence_status?: string | null;
@@ -83,9 +84,9 @@ export default function ReviewClient({ classroomId, questions, calibration, flag
         <div>
           <h2 className="text-lg font-semibold text-fg">Revisión pendiente</h2>
           <p className="text-sm text-fg-muted mt-0.5">
-            Preguntas que el juez IA no pudo aprobar ni rechazar con certeza (o que no se pudieron
-            evaluar). Apruébalas para que se sirvan a los estudiantes, o recházalas para excluirlas
-            del pool activo.
+            Tus estudiantes no ven estas preguntas hasta que se aprueben. Hay dos tipos: las que el juez IA no pudo
+            decidir y las que nadie ha revisado todavía (el juez las intenta revisar cuando un estudiante abre la
+            lección). Apruébalas para que se muestren, o recházalas para excluirlas.
           </p>
         </div>
       </div>
@@ -109,6 +110,7 @@ export default function ReviewClient({ classroomId, questions, calibration, flag
                     <div className="flex-1 min-w-0">
                       <p className="text-xs text-fg-muted uppercase tracking-wide">
                         {q.type} {q.concept_tag ? `· ${q.concept_tag}` : ''}
+                        {q.review_status === 'pending' ? ' · sin revisar' : ''}
                       </p>
                       <p className="text-sm text-fg mt-1">{q.q}</p>
                       <RespuestaCorrecta q={q} />

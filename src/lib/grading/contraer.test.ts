@@ -137,16 +137,16 @@ describe('POST /api/generate-questions: el banco de preguntas solo se abre con l
   it('lectura y escritura del banco usan el cliente de servicio SOLO si el modulo es visible; ya no hay lecturas ni escrituras con el cliente del usuario', () => {
     expect(route.match(/moduleVisible \? questionBank\(supabase\) : supabase/g)).toHaveLength(2);
     expect(route).toMatch(/bank\s*\.from\('lesson_questions'\)\s*\.select\('\*'\)/);
-    expect(route).toContain("writer.from('lesson_questions').insert(rows)");
+    expect(route).toContain("bankWriter.from('lesson_questions').insert(rows)");
+    expect(route).toContain("bankWriter.from('lesson_questions').update(patch)");
     expect(route).not.toMatch(/\bsupabase\s*\.from\('lesson_questions'\)/);
   });
-  it('marca "en progreso" al servir, en el camino del cache y en el de la generacion (no en el repaso)', () => {
-    expect(route.match(/markLessonInProgress\(authedClient, moduleId\)/g)).toHaveLength(2);
-    const remediation = route.slice(route.indexOf('Modo repaso dirigido'), route.indexOf('// 1. Intentar servir del cache'));
+  it('marca "en progreso" al servir, por la UNICA salida que sirve preguntas guardadas (no en el repaso)', () => {
+    expect(route.match(/markLessonInProgress\(authedClient, moduleId!?\)/g)).toHaveLength(1);
+    const remediation = route.slice(route.indexOf('Modo repaso dirigido'), route.indexOf('async function serveReady'));
     expect(remediation).not.toContain('markLessonInProgress');
     // intento y progreso se escriben a la vez (Promise.all) y justo despues se responde con las preguntas servidas
-    const both = [...route.matchAll(/Promise\.all\(\[startLessonAttempt\(authedClient, moduleId, (picked|toServe)\), markLessonInProgress\(authedClient, moduleId\)\]\)/g)];
-    expect(both.map((m) => m[1]).sort()).toEqual(['picked', 'toServe']);
+    expect(route).toContain('Promise.all([startLessonAttempt(authedClient, moduleId!, picked), markLessonInProgress(authedClient, moduleId!)])');
     // una sola consulta a Auth por peticion: el cliente que se pasa a las dos funciones memoiza getUser
     expect(route).toContain('memoizeGetUser(supabase)');
     expect(route.match(/\.auth\.getUser\(\)/g)).toHaveLength(1); // solo dentro de memoizeGetUser

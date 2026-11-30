@@ -30,7 +30,7 @@ export default async function ClassroomLayout({
   const { data: mods } = await supabase.from('content_modules').select('id').eq('classroom_id', classroom.id);
   const moduleIds = (mods ?? []).map((m) => m.id);
   const { count: pendingReview } = moduleIds.length
-    ? await supabase.from('lesson_questions').select('id', { count: 'exact', head: true }).in('module_id', moduleIds).eq('review_status', 'human_review')
+    ? await supabase.from('lesson_questions').select('id', { count: 'exact', head: true }).in('module_id', moduleIds).in('review_status', ['human_review', 'pending'])
     : { count: 0 };
 
   return (
