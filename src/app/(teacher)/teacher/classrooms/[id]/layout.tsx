@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Users, FileText, Map, BarChart3 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { createServerSupabase } from '@/lib/supabase/server';
 import ClassroomTabs from './ClassroomTabs';
 
@@ -26,6 +26,13 @@ export default async function ClassroomLayout({
 
   if (!classroom) notFound();
 
+  // Cuantas preguntas esperan decision: se avisa en la etapa «Revisar» (la misma consulta de esa pagina).
+  const { data: mods } = await supabase.from('content_modules').select('id').eq('classroom_id', classroom.id);
+  const moduleIds = (mods ?? []).map((m) => m.id);
+  const { count: pendingReview } = moduleIds.length
+    ? await supabase.from('lesson_questions').select('id', { count: 'exact', head: true }).in('module_id', moduleIds).eq('review_status', 'human_review')
+    : { count: 0 };
+
   return (
     <div className="space-y-6">
       <Link
@@ -38,7 +45,7 @@ export default async function ClassroomLayout({
 
       <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-6">
         <div className="flex items-start justify-between gap-4 flex-wrap">
-          <div className="flex-1 min-w-0">
+          <div className="flex-1 min-w-[14rem]">
             <h1 className="text-2xl font-bold text-fg">{classroom.name}</h1>
             {classroom.description && (
               <p className="text-sm text-fg-muted mt-1">{classroom.description}</p>
@@ -73,7 +80,7 @@ export default async function ClassroomLayout({
         </div>
       </div>
 
-      <ClassroomTabs classroomId={classroom.id} />
+      <ClassroomTabs classroomId={classroom.id} pendingReview={pendingReview ?? 0} />
 
       <div>{children}</div>
     </div>

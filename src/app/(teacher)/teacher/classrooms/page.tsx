@@ -67,7 +67,7 @@ export default async function TeacherClassroomsPage() {
             return (
               <Link
                 key={c.id}
-                href={`/teacher/classrooms/${c.id}/students`}
+                href={`/teacher/classrooms/${c.id}/resumen`}
                 className="group block rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl hover:border-primary/50 hover:bg-surface p-5 transition"
               >
                 <div className="flex items-start justify-between mb-3">
