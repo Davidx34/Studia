@@ -1,6 +1,6 @@
 'use client';
 
-// El material TAL COMO ES: ver el PDF, ver el video o descargar el archivo. El texto que extrajo la IA vive aparte, en la pestana «Lectura guiada».
+// El material TAL COMO ES: ver el PDF, ver el video o descargar el archivo. El texto que extrajo la IA solo se usa para «Escuchar».
 import { useEffect, useState } from 'react';
 import { Download, ExternalLink, FileText, Loader2 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
@@ -115,7 +115,7 @@ export function MaterialViewer({ material }: { material: ViewerMaterial & { id: 
       {(kind === 'documento' || kind === 'texto') && (
         <p className="flex items-start gap-2 text-sm text-fg-muted">
           <FileText aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0" />
-          Este formato no se puede mostrar aquí. Descárgalo, o léelo en «Lectura guiada».
+          Este formato no se puede mostrar aquí. Descárgalo, o escúchalo en «Escuchar».
         </p>
       )}
 

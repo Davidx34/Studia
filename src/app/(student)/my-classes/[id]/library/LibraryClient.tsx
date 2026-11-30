@@ -1,16 +1,14 @@
 'use client';
 
 // Mejora 3: biblioteca de materiales interactiva para el estudiante.
-// El profesor sube PDF/Word, se procesan en chunks — hasta ahora el
-// estudiante nunca veía ese material original, solo preguntas generadas.
-// Esta pagina le da acceso de lectura, con busqueda/highlight y notas
-// personales, reusando el RLS que ya deja leer teaching_materials/
-// material_chunks a estudiantes inscritos (Fase de materiales, Sesion previa).
+// Cada material se ve tal como es (archivo, video o enlace), se puede escuchar si tiene texto y admite notas personales.
+// Reusa el RLS que ya deja leer teaching_materials/material_chunks a estudiantes inscritos.
+// La «lectura guiada» (texto por trozos con resumen de IA) se retiro el 2026-11-30: el profesor la encontro rara de leer.
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { BookOpen, Search, ChevronLeft, ChevronRight, Minus, Plus, Sparkles } from 'lucide-react';
+import { BookOpen, Search, Sparkles } from 'lucide-react';
 import { MaterialViewer } from './MaterialViewer';
 import { ListenPanel } from './ListenPanel';
 import { viewerKind, KIND_LABEL } from '@/lib/materials/viewer';
@@ -36,13 +34,6 @@ interface Chunk {
   content: string;
 }
 
-interface ProcessedChunk {
-  chunk_id: string;
-  summary: string;
-  key_points: string[];
-  main_concepts: string[];
-}
-
 interface RelatedModule {
   id: string;
   title: string;
@@ -62,18 +53,13 @@ export function LibraryClient({
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<MaterialSummary | null>(null);
   const [chunks, setChunks] = useState<Chunk[]>([]);
-  const [chunkIdx, setChunkIdx] = useState(0);
   const [loadingChunks, setLoadingChunks] = useState(false);
-  const [fontSize, setFontSize] = useState(16);
   const [notes, setNotes] = useState('');
   const [notesSaved, setNotesSaved] = useState(false);
   const [notesSaving, setNotesSaving] = useState(false);
   const [relatedModules, setRelatedModules] = useState<RelatedModule[]>([]);
-  const [processedByChunk, setProcessedByChunk] = useState<Map<string, ProcessedChunk>>(new Map());
-  const [processing, setProcessing] = useState(false);
-  const [showFullText, setShowFullText] = useState(false);
-  // 'original': el archivo o video tal como es. 'lectura': el texto por secciones con su resumen. 'audio': ese texto leido en voz alta.
-  const [tab, setTab] = useState<'original' | 'lectura' | 'audio'>('original');
+  // 'original': el archivo o video tal como es. 'audio': su texto leido en voz alta.
+  const [tab, setTab] = useState<'original' | 'audio'>('original');
 
   const filteredMaterials = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -87,15 +73,11 @@ export function LibraryClient({
 
   const selectMaterial = async (m: MaterialSummary) => {
     setSelected(m);
-    // Los formatos que no se pueden mostrar abren directo en la lectura guiada.
-    const kind = viewerKind(m);
-    setTab(kind === 'apuntes' || kind === 'texto' || kind === 'documento' ? 'lectura' : 'original');
-    setChunkIdx(0);
+    // Los apuntes no tienen archivo que mostrar: abren directo en «Escuchar».
+    setTab(viewerKind(m) === 'apuntes' ? 'audio' : 'original');
     setChunks([]);
     setLoadingChunks(true);
     setNotesSaved(false);
-    setShowFullText(false);
-    setProcessedByChunk(new Map());
 
     const [{ data: chunkRows }, { data: noteRow }, { data: moduleRows }] = await Promise.all([
       supabase
@@ -116,44 +98,10 @@ export function LibraryClient({
         .limit(5),
     ]);
 
-    const chunkList = (chunkRows as Chunk[]) || [];
-    setChunks(chunkList);
+    setChunks((chunkRows as Chunk[]) || []);
     setNotes((noteRow as any)?.notes_content || '');
     setRelatedModules((moduleRows as RelatedModule[]) || []);
     setLoadingChunks(false);
-
-    await loadProcessedChunks(m.id, chunkList.length);
-  };
-
-  // Sesion I, Fix 3: carga los resumenes ya procesados; si faltan (material
-  // nuevo o recien migrado), dispara el procesamiento una vez y recarga.
-  const loadProcessedChunks = async (materialId: string, totalChunks: number) => {
-    const { data } = await supabase
-      .from('material_chunks_processed')
-      .select('chunk_id, summary, key_points, main_concepts')
-      .eq('material_id', materialId);
-
-    const map = new Map<string, ProcessedChunk>((data as ProcessedChunk[] | null || []).map((p) => [p.chunk_id, p]));
-    setProcessedByChunk(map);
-
-    if (map.size < totalChunks && totalChunks > 0) {
-      setProcessing(true);
-      try {
-        await fetch('/api/process-material-chunks', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ materialId }),
-        });
-        const { data: refreshed } = await supabase
-          .from('material_chunks_processed')
-          .select('chunk_id, summary, key_points, main_concepts')
-          .eq('material_id', materialId);
-        setProcessedByChunk(new Map((refreshed as ProcessedChunk[] | null || []).map((p) => [p.chunk_id, p])));
-      } catch (e) {
-        console.warn('Error procesando material:', e);
-      }
-      setProcessing(false);
-    }
   };
 
   const saveNotes = async () => {
@@ -172,15 +120,6 @@ export function LibraryClient({
     }
     setNotesSaving(false);
   };
-
-  const activeChunk = chunks[chunkIdx];
-  const activeProcessed = activeChunk ? processedByChunk.get(activeChunk.id) : undefined;
-  const highlighted = useMemo(() => {
-    if (!activeChunk) return null;
-    if (!search.trim()) return activeChunk.content;
-    const parts = activeChunk.content.split(new RegExp(`(${escapeRegExp(search.trim())})`, 'gi'));
-    return parts;
-  }, [activeChunk, search]);
 
   return (
     <div className="theme-scope space-y-4">
@@ -235,10 +174,7 @@ export function LibraryClient({
                 }`}
               >
                 <div className="text-sm font-medium text-fg truncate">{m.display_name}</div>
-                <div className="text-xs text-fg-muted mt-0.5">
-                  {KIND_LABEL[viewerKind(m)]}
-                  {m.chunk_count ? ` · ${m.chunk_count} secciones` : ''}
-                </div>
+                <div className="text-xs text-fg-muted mt-0.5">{KIND_LABEL[viewerKind(m)]}</div>
               </button>
             ))}
           </div>
@@ -249,14 +185,14 @@ export function LibraryClient({
           {!selected ? (
             <div className="h-full flex flex-col items-center justify-center text-center py-16 text-fg-muted">
               <BookOpen aria-hidden="true" className="w-10 h-10 mb-3" />
-              <p>Elige un material de la izquierda para leerlo.</p>
+              <p>Elige un material de la izquierda para verlo.</p>
             </div>
           ) : (
             <div className="space-y-4">
               <h2 className="text-lg text-fg font-bold break-words">{selected.display_name}</h2>
 
               <div role="tablist" aria-label="Formas de ver el material" className="flex gap-1 border-b border-line">
-                {([['original', viewerKind(selected) === 'video' ? 'Video' : 'Original'], ['lectura', 'Lectura guiada'], ['audio', 'Escuchar']] as const)
+                {([['original', viewerKind(selected) === 'video' ? 'Video' : 'Original'], ['audio', 'Escuchar']] as const)
                   .filter(([id]) => (id === 'original' ? viewerKind(selected) !== 'apuntes' : loadingChunks || chunks.length > 0))
                   .map(([id, label]) => (
                     <button
@@ -276,132 +212,8 @@ export function LibraryClient({
               {tab === 'original' && viewerKind(selected) !== 'apuntes' && <MaterialViewer key={selected.id} material={selected} />}
 
               {tab === 'audio' && loadingChunks && <p className="text-fg-muted text-sm">Cargando contenido…</p>}
-              {tab === 'audio' && !loadingChunks && <ListenPanel key={selected.id} materialId={selected.id} chunks={chunks} />}
-
-              {tab === 'lectura' && loadingChunks && <p className="text-fg-muted text-sm">Cargando contenido…</p>}
-              {tab === 'lectura' && !loadingChunks && chunks.length === 0 && (
-                <p className="text-fg-muted text-sm">Este material no tiene texto para leer aquí.</p>
-              )}
-
-              {tab === 'lectura' && !loadingChunks && chunks.length > 0 && (
-              <>
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <span className="text-xs text-fg-muted">Tamaño de letra</span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    onClick={() => setFontSize((s) => Math.max(12, s - 2))}
-                    className="w-11 h-11 rounded-lg bg-surface-2 border border-line text-fg-muted hover:text-fg flex items-center justify-center"
-                    aria-label="Reducir texto"
-                  >
-                    <Minus aria-hidden="true" className="w-3.5 h-3.5" />
-                  </button>
-                  <span className="text-xs text-fg-muted w-10 text-center" aria-live="polite">{fontSize}px</span>
-                  <button
-                    onClick={() => setFontSize((s) => Math.min(24, s + 2))}
-                    className="w-11 h-11 rounded-lg bg-surface-2 border border-line text-fg-muted hover:text-fg flex items-center justify-center"
-                    aria-label="Agrandar texto"
-                  >
-                    <Plus aria-hidden="true" className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between text-xs text-fg-muted">
-                <button
-                  onClick={() => { setChunkIdx((i) => Math.max(0, i - 1)); setShowFullText(false); }}
-                  disabled={chunkIdx === 0}
-                  className="flex items-center gap-1 min-h-[44px] px-3 rounded-lg bg-surface-2 border border-line disabled:opacity-40 hover:text-fg"
-                >
-                  <ChevronLeft aria-hidden="true" className="w-3.5 h-3.5" /> Anterior
-                </button>
-                <span>
-                  Sección {chunkIdx + 1} / {chunks.length}
-                </span>
-                <button
-                  onClick={() => { setChunkIdx((i) => Math.min(chunks.length - 1, i + 1)); setShowFullText(false); }}
-                  disabled={chunkIdx === chunks.length - 1}
-                  className="flex items-center gap-1 min-h-[44px] px-3 rounded-lg bg-surface-2 border border-line disabled:opacity-40 hover:text-fg"
-                >
-                  Siguiente <ChevronRight aria-hidden="true" className="w-3.5 h-3.5" />
-                </button>
-              </div>
-
-              <div className="max-h-[45vh] overflow-y-auto pr-1 space-y-3">
-                {processing && !activeProcessed && (
-                  <p role="status" className="text-xs text-primary-text flex items-center gap-1.5">
-                    <Sparkles aria-hidden="true" className="w-3.5 h-3.5 animate-pulse motion-reduce:animate-none" /> Preparando un resumen de esta sección…
-                  </p>
-                )}
-
-                {activeProcessed && !showFullText ? (
-                  <>
-                    <div className="bg-primary/10 border border-primary/30 rounded-xl p-4 text-fg">
-                      <h3 className="text-xs font-semibold uppercase tracking-wide text-primary-text mb-1">Resumen</h3>
-                      <p style={{ fontSize: `${fontSize}px` }} className="leading-relaxed">
-                        {activeProcessed.summary}
-                      </p>
-                    </div>
-
-                    {activeProcessed.key_points.length > 0 && (
-                      <div className="bg-surface-2 rounded-xl p-4 border-l-4 border-success">
-                        <h3 className="text-xs font-semibold uppercase text-success mb-2">Puntos clave</h3>
-                        <ul className="space-y-1.5">
-                          {activeProcessed.key_points.map((point, i) => (
-                            <li key={i} className="text-fg text-sm pl-4 relative">
-                              <span aria-hidden="true" className="absolute left-0 text-success">✓</span>
-                              {point}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-
-                    {activeProcessed.main_concepts.length > 0 && (
-                      <div className="flex flex-wrap gap-2">
-                        {activeProcessed.main_concepts.map((concept, i) => (
-                          <span key={i} className="text-xs px-3 py-1 rounded-full bg-primary/15 border border-primary/30 text-primary-text">
-                            {concept}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-
-                    <button
-                      onClick={() => setShowFullText(true)}
-                      className="text-xs min-h-[44px] text-fg-muted hover:text-fg border border-line rounded-lg px-3 transition motion-reduce:transition-none"
-                    >
-                      ▼ Ver texto completo
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    {activeProcessed && (
-                      <button
-                        onClick={() => setShowFullText(false)}
-                        className="text-xs min-h-[44px] text-fg-muted hover:text-fg border border-line rounded-lg px-3 transition motion-reduce:transition-none"
-                      >
-                        ▲ Ocultar texto completo
-                      </button>
-                    )}
-                    <div
-                      className="text-fg leading-relaxed whitespace-pre-wrap"
-                      style={{ fontSize: `${fontSize}px` }}
-                    >
-                      {Array.isArray(highlighted)
-                        ? highlighted.map((part, i) =>
-                            part.toLowerCase() === search.trim().toLowerCase() ? (
-                              <mark key={i} className="bg-accent/40 text-fg rounded px-0.5">
-                                {part}
-                              </mark>
-                            ) : (
-                              <span key={i}>{part}</span>
-                            )
-                          )
-                        : highlighted}
-                    </div>
-                  </>
-                )}
-              </div>
+              {tab === 'audio' && !loadingChunks && chunks.length === 0 && <p className="text-fg-muted text-sm">Este material no tiene texto para escuchar.</p>}
+              {tab === 'audio' && !loadingChunks && chunks.length > 0 && <ListenPanel key={selected.id} materialId={selected.id} chunks={chunks} />}
 
               {relatedModules.length > 0 && (
                 <div className="pt-3 border-t border-line">
@@ -418,8 +230,6 @@ export function LibraryClient({
                     ))}
                   </div>
                 </div>
-              )}
-              </>
               )}
             </div>
           )}
@@ -456,8 +266,4 @@ export function LibraryClient({
       </div>
     </div>
   );
-}
-
-function escapeRegExp(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
