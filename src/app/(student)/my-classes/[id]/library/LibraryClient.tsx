@@ -10,7 +10,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { BookOpen, Search, ChevronLeft, ChevronRight, Minus, Plus, Sparkles, ExternalLink } from 'lucide-react';
+import { BookOpen, Search, ChevronLeft, ChevronRight, Minus, Plus, Sparkles } from 'lucide-react';
+import { MaterialViewer } from './MaterialViewer';
+import { viewerKind, KIND_LABEL } from '@/lib/materials/viewer';
 
 interface MaterialSummary {
   id: string;
@@ -18,7 +20,10 @@ interface MaterialSummary {
   chunk_count: number | null;
   topics_detected: string[] | null;
   created_at: string;
-  source_type: 'file' | 'link' | 'notebooklm';
+  source_type: 'file' | 'link' | 'youtube' | 'notebooklm';
+  filename?: string | null;
+  mime_type: string | null;
+  storage_path: string | null;
   external_url: string | null;
   external_title: string | null;
   external_favicon: string | null;
@@ -66,6 +71,8 @@ export function LibraryClient({
   const [processedByChunk, setProcessedByChunk] = useState<Map<string, ProcessedChunk>>(new Map());
   const [processing, setProcessing] = useState(false);
   const [showFullText, setShowFullText] = useState(false);
+  // 'original': el archivo o video tal como es. 'lectura': el texto por secciones con su resumen.
+  const [tab, setTab] = useState<'original' | 'lectura'>('original');
 
   const filteredMaterials = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -79,6 +86,9 @@ export function LibraryClient({
 
   const selectMaterial = async (m: MaterialSummary) => {
     setSelected(m);
+    // Los formatos que no se pueden mostrar abren directo en la lectura guiada.
+    const kind = viewerKind(m);
+    setTab(kind === 'apuntes' || kind === 'texto' || kind === 'documento' ? 'lectura' : 'original');
     setChunkIdx(0);
     setChunks([]);
     setLoadingChunks(true);
@@ -224,7 +234,10 @@ export function LibraryClient({
                 }`}
               >
                 <div className="text-sm font-medium text-fg truncate">{m.display_name}</div>
-                <div className="text-xs text-fg-muted mt-0.5">{m.chunk_count ?? 0} secciones</div>
+                <div className="text-xs text-fg-muted mt-0.5">
+                  {KIND_LABEL[viewerKind(m)]}
+                  {m.chunk_count ? ` · ${m.chunk_count} secciones` : ''}
+                </div>
               </button>
             ))}
           </div>
@@ -237,32 +250,39 @@ export function LibraryClient({
               <BookOpen aria-hidden="true" className="w-10 h-10 mb-3" />
               <p>Elige un material de la izquierda para leerlo.</p>
             </div>
-          ) : loadingChunks ? (
-            <p className="text-fg-muted text-sm">Cargando contenido…</p>
-          ) : chunks.length === 0 && selected.source_type === 'file' ? (
-            <p className="text-fg-muted text-sm">Este material no tiene contenido procesado todavía.</p>
           ) : (
             <div className="space-y-4">
-              {selected.source_type === 'link' && selected.external_url && (
-                <a
-                  href={selected.external_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 min-h-[44px] p-3 rounded-lg bg-surface-2 border border-line hover:border-line-strong transition motion-reduce:transition-none text-sm"
-                >
-                  {selected.external_favicon && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={selected.external_favicon} alt="" className="w-4 h-4 flex-shrink-0" />
-                  )}
-                  <span className="text-primary-text truncate flex-1">{selected.external_title || selected.external_url}</span>
-                  <ExternalLink aria-hidden="true" className="w-3.5 h-3.5 text-fg-muted flex-shrink-0" />
-                </a>
+              <h2 className="text-lg text-fg font-bold break-words">{selected.display_name}</h2>
+
+              <div role="tablist" aria-label="Formas de ver el material" className="flex gap-1 border-b border-line">
+                {([['original', viewerKind(selected) === 'video' ? 'Video' : 'Original'], ['lectura', 'Lectura guiada']] as const)
+                  .filter(([id]) => (id === 'original' ? viewerKind(selected) !== 'apuntes' : loadingChunks || chunks.length > 0))
+                  .map(([id, label]) => (
+                    <button
+                      key={id}
+                      role="tab"
+                      aria-selected={tab === id}
+                      onClick={() => setTab(id)}
+                      className={`min-h-[44px] px-4 text-sm font-semibold border-b-2 -mb-px transition motion-reduce:transition-none ${
+                        tab === id ? 'border-primary text-primary-text' : 'border-transparent text-fg-muted hover:text-fg'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+              </div>
+
+              {tab === 'original' && viewerKind(selected) !== 'apuntes' && <MaterialViewer key={selected.id} material={selected} />}
+
+              {tab === 'lectura' && loadingChunks && <p className="text-fg-muted text-sm">Cargando contenido…</p>}
+              {tab === 'lectura' && !loadingChunks && chunks.length === 0 && (
+                <p className="text-fg-muted text-sm">Este material no tiene texto para leer aquí.</p>
               )}
 
-              {chunks.length > 0 && (
+              {tab === 'lectura' && !loadingChunks && chunks.length > 0 && (
               <>
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h2 className="text-fg font-bold truncate">{selected.display_name}</h2>
+                <span className="text-xs text-fg-muted">Tamaño de letra</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     onClick={() => setFontSize((s) => Math.max(12, s - 2))}

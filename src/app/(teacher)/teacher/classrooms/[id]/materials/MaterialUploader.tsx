@@ -275,6 +275,7 @@ export default function MaterialUploader({ classroomId }: { classroomId: string 
         <form onSubmit={handleAddExternal} className="rounded-2xl border-2 border-dashed border-line-strong bg-surface p-6 space-y-3">
           <p className="text-xs text-fg-muted">
             Pega el link de un artículo o página web. Se extraerá el contenido igual que un documento.
+            Si es un video, tus estudiantes lo verán dentro de la app, pero la IA no lee su contenido.
           </p>
           <div className="flex gap-2">
             <input
