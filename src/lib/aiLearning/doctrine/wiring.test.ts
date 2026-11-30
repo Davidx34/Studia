@@ -69,6 +69,6 @@ describe('pantalla de doctrina', () => {
     expect(page).toContain("redirect('/login')");
   });
   it('tiene su pestana en la clase', () => {
-    expect(read('src/app/(teacher)/teacher/classrooms/[id]/ClassroomTabs.tsx')).toContain('/doctrina');
+    expect(read('src/lib/teacher/classNav.ts')).toContain("slug: 'doctrina'");
   });
 });

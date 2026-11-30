@@ -139,8 +139,7 @@ describe('PlanClient: cableado', () => {
     expect(page).not.toMatch(/createAdminSupabase|SERVICE_ROLE/);
   });
   it('la pestana "Plan del curso" esta en la navegacion de la clase', () => {
-    const tabs = src('src/app/(teacher)/teacher/classrooms/[id]/ClassroomTabs.tsx');
-    expect(tabs).toContain("label: 'Plan del curso'");
-    expect(tabs).toContain('${base}/plan');
+    const nav = src('src/lib/teacher/classNav.ts');
+    expect(nav).toContain("{ slug: 'plan', label: 'Plan del curso' }");
   });
 });

@@ -33,7 +33,7 @@ export default function NewClassroomForm() {
       return;
     }
 
-    router.push(`/teacher/classrooms/${result.classroomId}/students`);
+    router.push(`/teacher/classrooms/${result.classroomId}/resumen`);
     router.refresh();
   }
 

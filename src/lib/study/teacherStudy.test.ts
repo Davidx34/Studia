@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { CLASS_GROUPS } from '@/lib/teacher/classNav';
 import fs from 'fs';
 import path from 'path';
 import { claimJob, runJob, cardsFailureMessage, cardsPartialNote, explainFailures, STALE_GENERATING_MS, RETRY_COOLDOWN_MS } from './jobs';
@@ -271,11 +272,10 @@ describe('quien puede generar y que ve el estudiante', () => {
     expect(page).toContain('.filter((m) => m.fichas + m.flashcards + m.infographics > 0)');
   });
 
-  it('la pestaña del profesor es la ULTIMA de las opciones de su curso', () => {
-    const tabs = read('src/app/(teacher)/teacher/classrooms/[id]/ClassroomTabs.tsx');
-    const labels = Array.from(tabs.matchAll(/label: '([^']+)'/g)).map((m) => m[1]);
-    expect(labels[labels.length - 1]).toBe('Material de estudio');
-    expect(labels).toContain('Materiales');
+  it('la sección del profesor es la ULTIMA de la etapa «Preparar»', () => {
+    const preparar = CLASS_GROUPS.find((g) => g.id === 'preparar')!.sections.map((s) => s.label);
+    expect(preparar[preparar.length - 1]).toBe('Material de estudio');
+    expect(preparar).toContain('Materiales');
   });
 
   it('el panel del profesor avisa resultado y motivo, y pide confirmacion antes de reemplazar', () => {
