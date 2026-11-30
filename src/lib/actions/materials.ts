@@ -20,6 +20,7 @@ import { redirect } from 'next/navigation';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from '@/lib/materials/constants';
 import { youtubeId } from '@/lib/materials/viewer';
+import { removeMaterialAudio } from '@/lib/audiobook/removeAudio';
 import { videoTitle } from '@/lib/materials/videoTitle';
 import { slugifyFilename } from '@/lib/materials/file-helpers';
 import { processLinkMaterial } from '@/lib/materials/processLink';
@@ -355,6 +356,9 @@ export async function reprocessMaterial(materialId: string) {
   const claim = await claimProcessing(supabase, materialId);
   if (!claim.ok) return { ok: false as const, error: claim.reason ?? 'No se puede reprocesar ahora.' };
 
+  // Al volver a procesar cambia el texto: el audio anterior ya no corresponde.
+  await removeMaterialAudio(materialId);
+
   // Reset status a processing/pending
   const { error: updateErr } = await supabase
     .from('teaching_materials')
@@ -471,6 +475,9 @@ export async function deleteMaterial(materialId: string) {
       .remove([material.storage_path])
       .catch(() => {});
   }
+
+  // El audio generado se borra antes: al irse la fila ya no se sabria que archivos eran.
+  await removeMaterialAudio(materialId);
 
   // Borrar fila DB (cascade limpia material_chunks)
   const { error } = await supabase
