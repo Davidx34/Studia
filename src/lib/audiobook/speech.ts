@@ -68,6 +68,22 @@ export function spokenText(text: string): string {
     .trim();
 }
 
+// Abreviaturas que las voces deletrean o leen como fin de frase.
+const ABBREVIATIONS: [RegExp, string][] = [
+  [/\betc\./gi, 'etcétera'],
+  [/\bp\.\s?ej\./gi, 'por ejemplo'],
+  [/\bs\.\s?a\.?(?=\s)/gi, 'sujeto a'],
+  [/\bvs\./gi, 'contra'],
+  [/\bfig\./gi, 'figura'],
+  [/\bpág\./gi, 'página'],
+];
+
+/** Lo que se le entrega a la voz: abreviaturas completas y un punto al final, para que baje el tono (titulos y viñetas no lo traen). */
+export function forVoice(spoken: string): string {
+  const text = ABBREVIATIONS.reduce((s, [from, to]) => s.replace(from, to), spoken).trim();
+  return /[.!?:;…]["»)\]]?$/.test(text) ? text : `${text}.`;
+}
+
 // Quita las marcas de formato de una linea, sin tocar las formulas.
 function stripMarkdown(line: string): string {
   const math: string[] = [];
