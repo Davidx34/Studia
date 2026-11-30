@@ -4,7 +4,8 @@ import path from 'node:path';
 import { completeVoices, isAiVoice, AI_VOICES, type AudioRow } from './aiVoices';
 import { toBlocks } from './blocks';
 import { generateMissing, TIME_BUDGET_MS, type ExistingPart } from './generate';
-import { parseWav, pcmToMp3, secondsOf } from './mp3';
+import { isSilentEncoding, parseWav, pcmToMp3, secondsOf, MP3_KBPS } from './mp3';
+import { Mp3Encoder } from '@breezystack/lamejs';
 import { synthesize } from './tts';
 
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n');
@@ -27,8 +28,43 @@ function wav(samples: number, sampleRate = 24000): Buffer {
   return b;
 }
 
+// Señal parecida a la voz (dos tonos con ruido y volumen que sube y baja).
+function speechLike(n: number): Int16Array {
+  let seed = 7;
+  const out = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    seed = (seed * 48271) % 2147483647;
+    const env = 0.5 + 0.5 * Math.sin(i / 2400);
+    out[i] = Math.round(env * (5000 * Math.sin(i / 17) + 3000 * Math.sin(i / 5.3) + 2000 * (seed / 2147483647 - 0.5)));
+  }
+  return out;
+}
+
+function encodeAt(samples: Int16Array, kbps: number): Buffer {
+  const enc = new Mp3Encoder(1, 24000, kbps);
+  const parts: Buffer[] = [];
+  for (let i = 0; i < samples.length; i += 1152) parts.push(Buffer.from(enc.encodeBuffer(samples.subarray(i, i + 1152))));
+  parts.push(Buffer.from(enc.flush()));
+  return Buffer.concat(parts);
+}
+
+describe('REGRESION: el audio no puede salir mudo', () => {
+  const samples = speechLike(24000 * 3);
+  it('a 32 kbps la libreria devuelve silencio sin quejarse, y se detecta', () => {
+    expect(isSilentEncoding(encodeAt(samples, 32), samples)).toBe(true);
+  });
+  it('a la calidad que usa la app sale con sonido', () => {
+    expect(MP3_KBPS).toBeGreaterThanOrEqual(40);
+    expect(isSilentEncoding(pcmToMp3({ samples, sampleRate: 24000 }), samples)).toBe(false);
+  });
+  it('una entrada que ya era silencio no se toma por fallo', () => {
+    const quiet = new Int16Array(24000);
+    expect(() => pcmToMp3({ samples: quiet, sampleRate: 24000 })).not.toThrow();
+  });
+});
+
 describe('compresion', () => {
-  it('lee el WAV y lo deja en un MP3 unas diez veces mas pequeño', () => {
+  it('lee el WAV y lo deja en un MP3 unas ocho veces mas pequeño', () => {
     const bytes = wav(24000 * 3);
     const pcm = parseWav(bytes)!;
     expect(pcm.sampleRate).toBe(24000);
@@ -36,7 +72,7 @@ describe('compresion', () => {
     const mp3 = pcmToMp3(pcm);
     expect(mp3[0]).toBe(0xff); // cabecera de trama MPEG
     expect(mp3.length).toBeGreaterThan(8000);
-    expect(mp3.length).toBeLessThan(bytes.length / 8);
+    expect(mp3.length).toBeLessThan(bytes.length / 6);
   });
   it('rechaza lo que no es un WAV de voz', () => {
     expect(parseWav(Buffer.from('no es audio, de verdad que no lo es, ni un poco siquiera'))).toBeNull();
