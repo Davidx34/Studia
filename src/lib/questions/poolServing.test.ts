@@ -30,6 +30,11 @@ describe('servableQuestions', () => {
     expect(servableQuestions(rows, ALL)).toEqual([]);
   });
 
+  it('REGRESION: SOLO las aprobadas llegan al estudiante (ni sin revisar ni en revision humana)', () => {
+    const rows = [mc('si'), mc('sinRevisar', { review_status: 'pending' }), mc('humana', { review_status: 'human_review' }), mc('sinEstado', { review_status: undefined })];
+    expect(servableQuestions(rows, ALL).map((q) => q.id)).toEqual(['si']);
+  });
+
   it('descarta preguntas incompletas', () => {
     const rows = [mc('ok'), mc('rota', { opts: null })];
     expect(servableQuestions(rows, ALL).map((q) => q.id)).toEqual(['ok']);

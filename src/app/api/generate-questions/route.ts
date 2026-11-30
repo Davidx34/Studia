@@ -6,7 +6,6 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminSupabase, hasServiceRoleKey } from '@/lib/supabase/admin';
 import { isValidQuestion } from '@/lib/lesson/validateQuestion';
 import {
-  shuffle,
   getRagContext,
   normalizeGeneratedQuestion,
   callCohere,
@@ -28,6 +27,10 @@ import {
 import { getOrCreateModuleConcepts, conceptTaxonomyPromptBlock } from '@/lib/questions/conceptTaxonomy';
 import { withGenerationLock } from '@/lib/questions/generationLock';
 import { servableQuestions, drawQuestions } from '@/lib/questions/poolServing';
+import { runInBackground } from '@/lib/server/background';
+import { judgeForServing, verdictPatch, AWAITING_REVIEW_MESSAGE } from '@/lib/questions/judgeForServing';
+import { judgeQuestionsBatch } from '@/lib/questions/judge';
+import { loadClassroomCalibration } from '@/lib/aiLearning/calibrationLoader';
 import { bankReferences, dropRepeated, repeatedSummary } from '@/lib/questions/repeated';
 import { startLessonAttempt } from '@/lib/grading/lessonAttempt';
 import { checkLessonAccess } from '@/lib/blueprint/lessonAccess';
@@ -56,7 +59,8 @@ async function generateRemediationQuestions(
   moduleId: string,
   moduleTitle: string,
   weakConcepts: string[],
-  config: ResolvedConfig
+  config: ResolvedConfig,
+  calibration: Awaited<ReturnType<typeof loadClassroomCalibration>> | null
 ): Promise<any[]> {
   if (!hasGenerationProvider()) return [];
 
@@ -83,8 +87,13 @@ ${ANTI_HALLUCINATION_BLOCK}
 Responde SOLO con JSON valido:
 {"questions":[...4 preguntas aqui...]}`;
 
-  const questions = await callCohere(prompt, 4);
-  return questions ?? [];
+  const questions = (await callCohere(prompt, 4)) ?? [];
+  const numbered = questions.map((q: any, i: number) => ({ ...q, id: `repaso-${i}` }));
+  const verdicts = await judgeQuestionsBatch(numbered, context || '');
+  return questions.filter((_: any, i: number) => {
+    const v = verdicts.get(`repaso-${i}`);
+    return !!v && verdictPatch(v, calibration, new Date().toISOString()).review_status === 'approved';
+  });
 }
 
 // getUser de Supabase hace un viaje de red cada vez: se memoiza por peticion.
@@ -117,6 +126,7 @@ export async function POST(req: NextRequest) {
     // la llave de servicio mas abajo: el banco ya no se abre a los estudiantes con la llave publica (migracion 086).
     let moduleVisible = false;
     let playbookBlock = '';
+    let classroomOfModule: string | null = null;
     let authedClient: { auth: { getUser: () => PromiseLike<any> } } = supabase as any;
     if (moduleId && supabase) {
       const { data: modRow } = await supabase
@@ -128,6 +138,7 @@ export async function POST(req: NextRequest) {
       moduleChosen = modRow?.minigame_types ?? null;
       if (modRow?.classroom_id) {
         const classroomId: string = modRow.classroom_id;
+        classroomOfModule = classroomId;
         // Una sola consulta a Auth por peticion: antes se llamaba tres veces (aqui y dentro de startLessonAttempt y markLessonInProgress), cada una un viaje de red.
         const getUserOnce = memoizeGetUser(supabase);
         authedClient = { auth: { getUser: getUserOnce } };
@@ -156,13 +167,35 @@ export async function POST(req: NextRequest) {
     }
     const config = resolveConfig(moduleId ? dbConfig : aiConfig);
 
+    // Control de calibracion del juez (solo cuando hace falta juzgar); sin llave de servicio o ante un fallo, null.
+    const calibrationFor = async () => {
+      if (!classroomOfModule || !hasServiceRoleKey()) return null;
+      try {
+        return await loadClassroomCalibration(createAdminSupabase() as any, classroomOfModule);
+      } catch {
+        return null;
+      }
+    };
+
     // 0. Modo repaso dirigido (Sesion E.1): atajo completo, nunca toca el cache normal.
     if (remediationConcepts?.length > 0 && moduleId && supabase) {
-      const questions = await generateRemediationQuestions(supabase, moduleId, moduleTitle, remediationConcepts, config);
+      const questions = await generateRemediationQuestions(supabase, moduleId, moduleTitle, remediationConcepts, config, await calibrationFor());
       return NextResponse.json({ questions, cached: false });
     }
 
     // 1. Intentar servir del cache (rapido, sin llamar a Cohere).
+    // Con alguna aprobada, el estudiante NO espera a la IA: se le sirve ya y lo demas corre en segundo plano.
+    let alreadyApproved: any[] = [];
+    // Sirve lo aprobado; si no hay nada, lo dice (no se finge contenido ni se muestra algo sin revisar).
+    async function serveReady(ready: any[]): Promise<NextResponse> {
+      if (ready.length === 0) return NextResponse.json({ error: AWAITING_REVIEW_MESSAGE, code: 'awaiting_review' }, { status: 409 });
+      const picked = drawQuestions(ready, SERVE_COUNT);
+      // Con calificacion en el servidor las preguntas clasicas salen SIN claves y con un intento abierto.
+      // Intento y progreso son escrituras independientes: se hacen a la vez.
+      const [served] = await Promise.all([startLessonAttempt(authedClient, moduleId!, picked), markLessonInProgress(authedClient, moduleId!)]);
+      return NextResponse.json({ ...served, cached: true });
+    }
+
     // Lo que el modulo ya tiene guardado: si hay que generar, lo nuevo no debe repetirlo.
     let bankRows: any[] = [];
     if (moduleId && supabase) {
@@ -174,29 +207,55 @@ export async function POST(req: NextRequest) {
         .eq('module_id', moduleId);
       bankRows = cached ?? [];
 
-      // El estudiante sortea entre TODO el pool que sirve: preguntas activas y de
-      // reserva, sin las rechazadas. Un cambio de configuracion (p.ej. apagar un
+      // El estudiante sortea entre las APROBADAS, activas y de reserva. Un cambio de configuracion (p.ej. apagar un
       // minijuego) debe tener efecto sobre lo YA generado, asi que tambien se filtra
       // por los tipos que la clase permite hoy. Ver src/lib/questions/poolServing.ts.
       const validCached = servableQuestions(cached || [], allowedTypeSet(config));
 
-      if (validCached.length >= MIN_CACHE_SIZE) {
-        const picked = drawQuestions(validCached, SERVE_COUNT);
-        // Con calificacion en el servidor las preguntas clasicas salen SIN claves y con un intento abierto.
-        // Intento y progreso son escrituras independientes: se hacen a la vez.
-        const [served] = await Promise.all([startLessonAttempt(authedClient, moduleId, picked), markLessonInProgress(authedClient, moduleId)]);
-        return NextResponse.json({ ...served, cached: true });
-      }
+      if (validCached.length >= MIN_CACHE_SIZE) return serveReady(validCached);
+
+      // Menos de las necesarias. Si no hay nada que juzgar y hay preguntas esperando al profesor, se sirve lo aprobado sin gastar IA.
+      const unjudged = bankRows.some((r) => r.review_status === 'pending');
+      const waitingTeacher = bankRows.some((r) => r.review_status === 'human_review');
+      if (!unjudged && waitingTeacher) return serveReady(validCached);
+      alreadyApproved = validCached;
     }
 
     // 2. Generacion bajo el bloqueo anti-stampede: solo una por modulo a la vez
     // (Protocolo 7.7.3). Si otra peticion ya esta generando, 202 y el cliente espera
     // y reintenta (la pagina del estudiante lo maneja). El bloqueo solo lo libera
     // quien lo tomo, y caduca: ver src/lib/questions/generationLock.ts.
-    const outcome = await withGenerationLock(supabase, moduleId, async () => {
+    const background = alreadyApproved.length > 0;
+    // En segundo plano nadie espera respuesta: no se abre un intento ni se marca progreso por segunda vez.
+    const respond = (rows: any[]) => (background ? Promise.resolve(NextResponse.json({ ok: true })) : serveReady(rows));
+    const work = () => withGenerationLock(supabase, moduleId, async () => {
+    const ready = () => servableQuestions(bankRows, allowedTypeSet(config));
+    const bankWriter = moduleId && supabase ? (moduleVisible ? questionBank(supabase) : supabase) : null;
+    // Juzga y guarda; el contexto es el mismo material con el que se genera.
+    const judgeRows = async (rows: any[], material: string) => {
+      if (!bankWriter || !rows.some((r) => r.review_status === 'pending')) return rows;
+      return judgeForServing(rows, {
+        judge: (pending) => judgeQuestionsBatch(pending, material),
+        calibration: await calibrationFor(),
+        save: async (id, patch) => {
+          const { data, error } = await bankWriter.from('lesson_questions').update(patch).eq('id', id).select('id');
+          return !error && (data?.length ?? 0) > 0;
+        },
+      });
+    };
+    // Si no se puede generar pero ya hay aprobadas, se sirven esas en vez de fallar.
+    const failOr = async (response: NextResponse) => (moduleId && supabase && ready().length > 0 ? respond(ready()) : response);
+
+    // Lo atrasado primero: si con eso alcanza, no se genera nada.
+    if (moduleId && supabase && bankRows.some((r) => r.review_status === 'pending')) {
+      bankRows = await judgeRows(bankRows, await getRagContext(supabase, moduleId));
+      // Mientras algo espere (al juez o al profesor) no se generan mas.
+      if (ready().length >= SERVE_COUNT || bankRows.some((r) => r.review_status === 'pending' || r.review_status === 'human_review')) return respond(ready());
+    }
+
     // 3. Cache insuficiente (o sin moduleId): generar con Cohere.
     if (!hasGenerationProvider()) {
-      return NextResponse.json({ error: 'No API key' }, { status: 500 });
+      return failOr(NextResponse.json({ error: 'No API key' }, { status: 500 }));
     }
 
     // Contexto: RAG real cuando hay moduleId (busca en TODA la clase, no solo un material);
@@ -206,7 +265,7 @@ export async function POST(req: NextRequest) {
       const ragContext = await getRagContext(supabase, moduleId);
       if (ragContext) context = ragContext;
       // Sin material suficiente no se genera (criterio del profesor: todo debe salir explicitamente del material).
-      if (!hasEnoughMaterial(context)) return NextResponse.json({ error: 'Este módulo no tiene material suficiente para generar preguntas.', code: 'no_material' }, { status: 422 });
+      if (!hasEnoughMaterial(context)) return failOr(NextResponse.json({ error: 'Este módulo no tiene material suficiente para generar preguntas.', code: 'no_material' }, { status: 422 }));
     }
 
     // Fase 1.2: taxonomia cerrada de conceptos (Protocolo 7.6). Se genera
@@ -234,7 +293,7 @@ export async function POST(req: NextRequest) {
     });
 
     const questions = await callCohere(built.prompt, built.total);
-    if (!questions) return NextResponse.json({ error: 'Cohere generation failed' }, { status: 500 });
+    if (!questions) return failOr(NextResponse.json({ error: 'Cohere generation failed' }, { status: 500 }));
     // Normaliza cada minijuego a la misma forma anidada (game_type/game_data) que usan
     // las filas servidas desde cache, para que el cliente no tenga que manejar N shapes.
     const generated: any[] = questions.map(normalizeGeneratedQuestion);
@@ -270,11 +329,12 @@ export async function POST(req: NextRequest) {
     if (unique.dropped.length > 0) console.warn('[REPEATED_QUESTIONS]', { moduleId, ...repeatedSummary(unique.dropped) });
     const validGenerated = unique.kept;
 
-    // 3. Guardar lo generado en el cache para las proximas aperturas (best-effort),
-    // y recuperar los ids asignados por la base para poder trackear intentos.
+    // Sin modulo real no hay banco ni a quien mostrar una leccion con progreso: respuesta efimera, como antes.
+    if (!moduleId || !supabase || !bankWriter) return NextResponse.json({ questions: validGenerated.map(stripEvidence), cached: false });
+
+    // 3. Guardar lo generado (queda «pending»), juzgarlo y servir SOLO lo aprobado.
     // La evidencia contiene la respuesta: se guarda en la base pero NUNCA se sirve al estudiante.
-    let generatedWithIds: any[] = validGenerated.map(stripEvidence);
-    if (moduleId && supabase && validGenerated.length > 0) {
+    if (validGenerated.length > 0) {
       const targetModuleId: string = moduleId;
       const rows = validGenerated.map((q) => ({
         module_id: targetModuleId,
@@ -291,22 +351,17 @@ export async function POST(req: NextRequest) {
         game_data: q.game_data ?? null,
         ...evidenceColumns(q),
       }));
-      const writer = moduleVisible ? questionBank(supabase) : supabase;
-      const { data: inserted } = await writer.from('lesson_questions').insert(rows).select('id');
-      if (inserted && inserted.length === validGenerated.length) {
-        generatedWithIds = validGenerated.map((q, i) => ({ ...stripEvidence(q), id: inserted[i].id }));
-      }
+      const { data: inserted } = await bankWriter.from('lesson_questions').insert(rows).select('*');
+      bankRows = [...bankRows, ...(await judgeRows(inserted ?? [], context))];
     }
-
-    // El estudiante solo ve SERVE_COUNT, aunque se hayan generado/guardado mas.
-    const fresh = moduleId ? shuffle(generatedWithIds).slice(0, SERVE_COUNT) : generatedWithIds;
-    // Si lo nuevo no alcanza (por repetido o descartado), se completa con lo que el modulo ya tenia y puede servirse.
-    const toServe = moduleId && fresh.length < SERVE_COUNT
-      ? [...fresh, ...drawQuestions(servableQuestions(bankRows, allowedTypeSet(config)), SERVE_COUNT - fresh.length)]
-      : fresh;
-    const [served] = moduleId && supabase ? await Promise.all([startLessonAttempt(authedClient, moduleId, toServe), markLessonInProgress(authedClient, moduleId)]) : [{ questions: toServe }];
-    return NextResponse.json({ ...served, cached: false });
+    return respond(ready());
     });
+
+    if (background) {
+      runInBackground(work().catch((e) => console.error('[GENERATION_BACKGROUND]', String(e))));
+      return serveReady(alreadyApproved);
+    }
+    const outcome = await work();
 
     if (outcome.status === 'forbidden') {
       // Quien llama no es el profesor de este modulo ni un estudiante inscrito: no se

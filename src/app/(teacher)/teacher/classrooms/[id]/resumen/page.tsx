@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import { AlertTriangle, ArrowRight, CheckCircle2, Circle } from 'lucide-react';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { MIN_EVIDENCE } from '@/lib/mastery/mastery';
 import { classPath, CLASS_GROUPS } from '@/lib/teacher/classNav';
 import { nextStep, stageSummaries, type ClassCounts } from '@/lib/teacher/classSummary';
 
@@ -27,11 +28,19 @@ export default async function ClassSummaryPage({ params }: { params: { id: strin
 
   const moduleRows = modules.data ?? [];
   const moduleIds = moduleRows.map((m) => m.id);
-  const questions = async (status: 'approved' | 'human_review') => {
-    if (!moduleIds.length) return { count: 0, error: null };
-    return supabase.from('lesson_questions').select('id', head).in('module_id', moduleIds).eq('review_status', status);
+  // Las aprobadas se leen por modulo (de a 1000, el maximo por peticion) para avisar cuales no alcanzan.
+  const approvedByModule = async () => {
+    const perModule = new Map<string, number>();
+    for (let from = 0; moduleIds.length && from < 10_000; from += 1000) {
+      const { data, error } = await supabase.from('lesson_questions').select('module_id').in('module_id', moduleIds).eq('review_status', 'approved').order('id').range(from, from + 999);
+      if (error) return { perModule, error };
+      for (const row of data ?? []) perModule.set(row.module_id, (perModule.get(row.module_id) ?? 0) + 1);
+      if ((data?.length ?? 0) < 1000) break;
+    }
+    return { perModule, error: null };
   };
-  const [approved, pending] = await Promise.all([questions('approved'), questions('human_review')]);
+  const waiting = async () => (moduleIds.length ? supabase.from('lesson_questions').select('id', head).in('module_id', moduleIds).in('review_status', ['human_review', 'pending']) : { count: 0, error: null });
+  const [approved, pending] = await Promise.all([approvedByModule(), waiting()]);
 
   // Si una consulta falla no se muestra un «0» que parezca cierto.
   if ([materials, failed, objectives, modules, students, approved, pending].some((r) => r.error)) {
@@ -48,7 +57,8 @@ export default async function ClassSummaryPage({ params }: { params: { id: strin
     objectives: objectives.count ?? 0,
     modules: moduleRows.length,
     modulesVisible: moduleRows.filter((m) => m.auto_generated && m.is_active).length,
-    questionsApproved: approved.count ?? 0,
+    questionsApproved: Array.from(approved.perModule.values()).reduce((s, n) => s + n, 0),
+    modulesShort: moduleRows.filter((m) => m.auto_generated && m.is_active && (approved.perModule.get(m.id) ?? 0) < MIN_EVIDENCE).length,
     questionsPending: pending.count ?? 0,
     students: students.count ?? 0,
   };

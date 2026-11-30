@@ -6,7 +6,7 @@ import { flagQuestions, type StatRow } from '@/lib/aiLearning/questionFlags';
 import ReviewClient from './ReviewClient';
 
 // Fase 1.3 (post-auditoria, Protocolo 7.5): pagina de revision humana.
-// Lista las preguntas que el juez LLM marco como "human_review" (no las
+// Lista las preguntas sin aprobar ("human_review" y "pending"; el estudiante no ve ninguna): no las
 // rechazadas -- esas ya se excluyeron solas via is_backup=true; no las
 // aprobadas -- esas ya estan sirviendose) para que el profesor las
 // resuelva a mano antes del piloto. Deliberadamente simple (tabla, sin
@@ -31,7 +31,7 @@ export default async function ReviewPage({ params }: { params: { id: string } })
         .from('lesson_questions')
         .select('*')
         .in('module_id', moduleIds)
-        .eq('review_status', 'human_review')
+        .in('review_status', ['human_review', 'pending'])
         .order('module_id')
     : { data: [] as any[] };
 

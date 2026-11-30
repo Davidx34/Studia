@@ -112,6 +112,8 @@ export default function LessonPage() {
   const [generationFailed, setGenerationFailed] = useState(false);
   // 100 % para avanzar: el servidor niega la leccion (403 con code 'locked') y dice que falta; se muestra ese motivo en vez de un error de generacion.
   const [lockedMessage, setLockedMessage] = useState<string | null>(null);
+  // Las preguntas existen pero aun nadie las aprobo.
+  const [reviewMessage, setReviewMessage] = useState<string | null>(null);
   const [shortAnswerText, setShortAnswerText] = useState('');
   const [shortAnswerMatchedCount, setShortAnswerMatchedCount] = useState(0);
   const [fillBlankText, setFillBlankText] = useState('');
@@ -184,6 +186,17 @@ export default function LessonPage() {
           setLoading(false);
           setMood('thinking');
           showMessage('Primero toca terminar el módulo anterior.');
+          return;
+        }
+      }
+
+      if (res.status === 409) {
+        const waiting = await res.json().catch(() => null);
+        if (waiting?.code === 'awaiting_review' && typeof waiting.error === 'string') {
+          setReviewMessage(waiting.error);
+          setLoading(false);
+          setMood('thinking');
+          showMessage('Tu profesor está revisando estas preguntas.');
           return;
         }
       }
@@ -626,6 +639,19 @@ export default function LessonPage() {
   // Review 360 §3.6: antes de este cambio, un fallo de generacion se disfrazaba
   // de leccion con preguntas de relleno y otorgaba XP igual. Ahora se dice, no
   // se guarda progreso ni XP, y se ofrece reintentar.
+  if (reviewMessage) return (
+    <div role="status" className="flex flex-col items-center justify-center min-h-64 text-fg p-8 text-center premium-fade-in-up">
+      <TonitoStateClip slot="soft_error" mood="thinking" animation="idle" gradient={['#6C5CE7', '#00D2D3']} size={110} />
+      <h2 className="text-xl font-semibold mt-4">Esta lección está en revisión</h2>
+      <p className="text-sm text-fg-muted mt-2 max-w-sm">{reviewMessage}</p>
+      <div className="flex flex-wrap justify-center gap-3 mt-6">
+        <Button variant="accent" onClick={() => router.push('/dashboard')}>
+          Volver al inicio
+        </Button>
+      </div>
+    </div>
+  );
+
   if (lockedMessage) return (
     <div role="alert" className="flex flex-col items-center justify-center min-h-64 text-fg p-8 text-center premium-fade-in-up">
       <TonitoStateClip slot="soft_error" mood="thinking" animation="idle" gradient={['#6C5CE7', '#00D2D3']} size={110} />

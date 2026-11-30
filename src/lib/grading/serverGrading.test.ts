@@ -138,9 +138,10 @@ describe('integracion', () => {
     expect(nonFinal).not.toMatch(/reveal|explanation|buildReveal/);
   });
 
-  it('servir la leccion pasa por startLessonAttempt en las dos salidas (cache y generacion nueva)', () => {
+  it('servir la leccion pasa por startLessonAttempt en su unica salida (serveReady)', () => {
     const src = read('src/app/api/generate-questions/route.ts');
-    expect(src.match(/startLessonAttempt\(/g)!.length).toBe(2);
+    expect(src.match(/startLessonAttempt\(/g)!.length).toBe(1);
+    expect(src.slice(src.indexOf('async function serveReady'))).toContain('startLessonAttempt(');
     // el repaso (preguntas efimeras, sin id) sigue sin pasar por ahi
     const remediation = src.slice(src.indexOf('0. Modo repaso'), src.indexOf('// 1. Intentar servir del cache'));
     expect(remediation).not.toContain('startLessonAttempt');

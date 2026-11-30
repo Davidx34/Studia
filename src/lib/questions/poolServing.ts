@@ -1,11 +1,7 @@
 // Que preguntas de un modulo puede ver el estudiante, y como se sortean.
 //
-// Antes, si el modulo tenia alguna pregunta ACTIVA solo se servia de ellas y la
-// reserva no se usaba nunca; y si NO tenia activas, se servia de "todo", incluidas
-// las preguntas que el juez o el profesor habian rechazado. Ahora:
-//   - una pregunta rechazada no se sirve jamas;
-//   - se sortea entre TODAS las demas, activas y de reserva, para que dos
-//     estudiantes (o dos intentos) no vean siempre lo mismo.
+// SOLO las aprobadas (por el juez o por el profesor). Las que nadie ha revisado, las que esperan revision humana y las rechazadas no se sirven
+// jamas (antes solo se excluian las rechazadas). Se sortea entre activas y de reserva, para que dos intentos no vean siempre lo mismo.
 
 import { isValidQuestion } from '@/lib/lesson/validateQuestion';
 
@@ -23,11 +19,11 @@ export function rowToQuestion(row: any) {
   return q;
 }
 
-// Preguntas que se pueden servir: no rechazadas, completas y de un tipo que la
+// Preguntas que se pueden servir: aprobadas, completas y de un tipo que la
 // configuracion actual de la clase todavia permite.
 export function servableQuestions(rows: readonly any[], allowedTypes: ReadonlySet<string>) {
   return rows
-    .filter((row) => row.review_status !== 'rejected')
+    .filter((row) => row.review_status === 'approved')
     .map(rowToQuestion)
     .filter((q) => isValidQuestion(q).valid)
     .filter((q) => allowedTypes.has(q.type));

@@ -10,6 +10,7 @@ export interface ClassCounts {
   questionsApproved: number;
   questionsPending: number; // esperan decision del profesor
   students: number;
+  modulesShort?: number; // modulos visibles sin las preguntas aprobadas necesarias para dominarlos
 }
 
 export interface StageSummary {
@@ -53,8 +54,14 @@ export function stageSummaries(c: ClassCounts): StageSummary[] {
       step: 3,
       title: 'Revisar',
       detail: `${n(c.questionsApproved, 'pregunta aprobada', 'preguntas aprobadas')}`,
-      done: c.questionsApproved > 0 && c.questionsPending === 0,
-      warning: c.questionsPending ? n(c.questionsPending, 'pregunta espera tu decisión', 'preguntas esperan tu decisión') : undefined,
+      done: c.questionsApproved > 0 && c.questionsPending === 0 && !c.modulesShort,
+      warning:
+        [
+          c.questionsPending ? n(c.questionsPending, 'pregunta espera tu decisión', 'preguntas esperan tu decisión') : '',
+          c.modulesShort ? `${n(c.modulesShort, 'módulo no tiene', 'módulos no tienen')} las 5 aprobadas que hacen falta para dominarlo` : '',
+        ]
+          .filter(Boolean)
+          .join(' · ') || undefined,
     },
     {
       id: 'seguir',

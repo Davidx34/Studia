@@ -31,7 +31,7 @@ export async function loadClassInput(db: any, classroom: { id: string; name: str
   const [profiles, progress, pending] = await Promise.all([
     studentIds.length ? db.from('profiles').select('id, full_name, username').in('id', studentIds) : { data: [], error: null },
     studentIds.length && allModuleIds.length ? db.from('student_progress').select('student_id, last_attempt_at').in('student_id', studentIds).in('module_id', allModuleIds) : { data: [], error: null },
-    allModuleIds.length ? db.from('lesson_questions').select('id', head).in('module_id', allModuleIds).eq('review_status', 'human_review') : { count: 0, error: null },
+    allModuleIds.length ? db.from('lesson_questions').select('id', head).in('module_id', allModuleIds).in('review_status', ['human_review', 'pending']) : { count: 0, error: null },
   ]);
   ok(profiles);
   ok(progress);
