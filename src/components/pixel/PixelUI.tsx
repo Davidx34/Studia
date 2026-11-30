@@ -30,3 +30,14 @@ export function PixelBurst() {
     </div>
   );
 }
+
+/** Resultado de una mision: se dice con texto; las estrellas son solo adorno. */
+export function PixelResult({ won, title, children }: { won: boolean; title: string; children?: ReactNode }) {
+  return (
+    <div role="status" className={`px-box p-4 ${won ? 'px-right' : 'px-picked'}`}>
+      {won && <PixelBurst />}
+      <p className={`px-title ${won ? 'text-success' : 'text-primary-text'}`}>{title}</p>
+      {children}
+    </div>
+  );
+}

@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
+import { useSoundFx } from '@/lib/sound/useSoundFx';
+import { PixelResult } from '@/components/pixel/PixelUI';
 import { CHECK_ERROR, textMap, textOrNull, type GameCheck } from './serverCheck';
 
 interface CategoryItem {
@@ -58,6 +60,7 @@ export function CategoriesGame({
   const showMessage = useTonitoStore((s) => s.showMessage);
   const setMood = useTonitoStore((s) => s.setMood);
 
+  const { play } = useSoundFx();
   const order = useMemo(() => shuffledIndices(items.length), [items]);
 
   const [placed, setPlaced] = useState<Record<number, boolean>>({}); // itemId -> correctamente clasificado
@@ -139,6 +142,7 @@ export function CategoriesGame({
 
   function handleSelectItem(id: number) {
     if (locked || placed[id]) return;
+    play('click');
     setSelectedId((prev) => (prev === id ? null : id));
   }
 
@@ -222,21 +226,21 @@ export function CategoriesGame({
         <p className="text-fg-muted text-sm">Toca un elemento y luego su categoría correcta</p>
         <div
           className={
-            'px-3 py-1.5 rounded-lg font-mono font-bold text-sm border-2 transition-colors ' +
+            'px-box px-3 py-1.5 font-mono font-bold text-sm ' +
             (finished
-              ? 'bg-surface-2 border-line-strong text-fg-muted'
+              ? 'text-fg-muted'
               : timeUrgent
-              ? 'bg-danger/10 border-danger text-fg animate-pulse'
-              : 'bg-surface-2 border-line-strong text-fg')
+              ? 'px-wrong text-fg animate-pulse motion-reduce:animate-none'
+              : 'text-fg')
           }
         >
-          ⏱️ {timeLeft}s
+          {timeLeft}s
         </div>
       </div>
 
       {timeoutMsg && (
-        <div className="bg-accent/15 border border-accent p-3 rounded-lg text-fg text-sm font-medium">
-          ⏰ Se acabó el tiempo. ¡Intenta de nuevo!
+        <div className="px-box px-wrong p-3 text-fg text-sm font-medium">
+          Se acabó el tiempo. ¡Intenta de nuevo!
         </div>
       )}
 
@@ -246,7 +250,8 @@ export function CategoriesGame({
             key={cat}
             onClick={() => handleSelectCategory(cat)}
             disabled={locked || selectedId === null}
-            className="p-3 rounded-lg text-center font-bold text-sm border-2 bg-primary/10 border-primary/40 text-fg hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed transition-all"
+            type="button"
+            className="px-box px-btn px-picked min-h-[56px] p-3 text-center font-mono font-bold text-sm text-fg disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {cat}
           </button>
@@ -264,15 +269,11 @@ export function CategoriesGame({
               key={item.id}
               onClick={() => handleSelectItem(item.id)}
               disabled={locked || isPlaced}
+              type="button"
+              aria-pressed={isSelected}
               className={
-                'px-3 py-2 rounded-lg text-sm font-medium border-2 transition-all ' +
-                (isPlaced
-                  ? 'bg-success/15 border-success text-fg opacity-70'
-                  : isWrong
-                  ? 'bg-danger/15 border-danger text-fg'
-                  : isSelected
-                  ? 'bg-primary border-accent text-on-primary scale-105'
-                  : 'bg-surface-2 border-line-strong text-fg hover:border-primary')
+                'px-box px-btn min-h-[44px] px-3 py-2 text-sm font-medium ' +
+                (isPlaced ? 'px-right text-fg opacity-70' : isWrong ? 'px-wrong px-shake text-fg' : isSelected ? 'px-primary' : 'text-fg')
               }
             >
               {item.text} {isPlaced && '✓'}
@@ -281,14 +282,14 @@ export function CategoriesGame({
         })}
       </div>
 
-      {busy && <p className="text-fg-muted text-sm" aria-live="polite">Comprobando…</p>}
+      {busy && <p className="font-mono text-sm text-fg-muted" aria-live="polite">Comprobando…</p>}
       {error && (
         <div className="space-y-2">
           <p role="alert" className="text-danger text-sm">
             {error}
           </p>
           {check && allPlaced && finished === null && (
-            <button onClick={() => finalize(assignment)} disabled={busy} className="px-3 py-2 rounded-lg bg-primary text-on-primary text-sm font-bold disabled:opacity-40">
+            <button onClick={() => finalize(assignment)} disabled={busy} className="px-box px-btn px-primary px-3 py-2 text-sm font-bold disabled:opacity-40">
               Reintentar
             </button>
           )}
@@ -296,22 +297,20 @@ export function CategoriesGame({
       )}
 
       {finished === 'won' && (
-        <div className="bg-success/10 border border-success p-4 rounded-lg">
-          <p className="text-success font-bold">🎉 ¡Todo clasificado correctamente! ({timeLimit - timeLeft}s)</p>
+        <PixelResult won title={`¡Todo clasificado correctamente! (${timeLimit - timeLeft}s)`}>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
 
       {finished === 'lost' && (
-        <div className="bg-primary/10 border border-primary/40 p-4 rounded-lg space-y-1">
-          <p className="text-primary-text font-bold">Clasificación correcta:</p>
+        <PixelResult won={false} title="Clasificación correcta:">
           {categories.map((cat) => (
-            <p key={cat} className="text-fg text-sm">
+            <p key={cat} className="text-fg text-sm mt-1">
               <strong>{cat}:</strong> {correctByCategory(cat)}
             </p>
           ))}
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
     </div>
   );

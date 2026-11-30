@@ -24,6 +24,8 @@ import { useSoundFx } from '@/lib/sound/useSoundFx';
 import { TonitoStateClip } from '@/components/tonito/TonitoStateClip';
 import { MathText } from '@/components/MathText';
 import { SourceHintBox } from '@/components/lesson/SourceHintBox';
+import { QuestionScene } from '@/components/pixel/QuestionScene';
+import { PixelResult } from '@/components/pixel/PixelUI';
 import type { SourceHint } from '@/lib/grading/sourceHint';
 import { isValidQuestion } from '@/lib/lesson/validateQuestion';
 import type { ContentModule } from '@/types/database';
@@ -790,11 +792,11 @@ export default function LessonPage() {
         {/* El enunciado con el hueco ya se muestra arriba (encabezado de la pregunta): repetirlo aqui duplicaba la oracion. */}
         <textarea
           aria-label="Palabras que faltan"
-          className="w-full min-h-[96px] bg-surface-2 text-fg text-base rounded-xl p-4 border border-line-strong placeholder:text-fg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+          className="px-box w-full min-h-[96px] text-fg text-base p-4 placeholder:text-fg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
           placeholder="Escribe aqui las palabras que faltan..." disabled={answered || checking}
           value={fillBlankText} onChange={(e) => setFillBlankText(e.target.value)} />
         {fillBlankFeedback === 'retry' && (
-          <div role="alert" className="bg-danger/10 border border-danger/40 p-3 rounded-xl text-fg text-sm font-medium">
+          <div role="alert" className="px-box px-wrong p-3 text-fg text-sm font-medium">
             Intenta de nuevo, te falta al menos una palabra clave.
           </div>
         )}
@@ -803,12 +805,9 @@ export default function LessonPage() {
             {checking ? 'Comprobando…' : 'Enviar respuesta'}
           </Button>
         ) : fillBlankFeedback === 'correct' ? (
-          <div className="bg-success/10 border border-success/40 p-4 rounded-xl flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-success" aria-hidden="true" />
-            <p className="text-fg font-medium">¡Correcto! 🎉</p>
-          </div>
+          <PixelResult won title="¡Correcto!" />
         ) : (
-          <div className="bg-primary/10 border border-primary/30 p-4 rounded-xl">
+          <div className="px-box px-picked p-4">
             <p className="text-fg font-medium">Respuesta: <MathText content={q.answers?.join(', ') || ''} /></p>
           </div>
         )}
@@ -974,7 +973,7 @@ export default function LessonPage() {
       <div className="space-y-4">
         <textarea
           aria-label="Tu respuesta"
-          className="w-full min-h-[128px] bg-surface-2 text-fg text-base rounded-xl p-4 border border-line-strong placeholder:text-fg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
+          className="px-box w-full min-h-[128px] text-fg text-base p-4 placeholder:text-fg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring resize-none"
           placeholder="Escribe tu respuesta aqui..." disabled={answered || checking}
           value={shortAnswerText} onChange={(e) => setShortAnswerText(e.target.value)} />
         {!answered ? (
@@ -982,7 +981,7 @@ export default function LessonPage() {
             {checking ? 'Comprobando…' : 'Enviar respuesta'}
           </Button>
         ) : (
-          <div className="bg-primary/10 border border-primary/30 p-4 rounded-xl space-y-1">
+          <div className="px-box px-picked p-4 space-y-1">
             <p className="text-fg font-medium">
               {shortAnswerMatchedCount > 0
                 ? `Mencionaste ${shortAnswerMatchedCount} de ${q.keywords?.length || 0} palabras clave`
@@ -1037,6 +1036,7 @@ export default function LessonPage() {
           <Badge tone="primary">{TYPE_LABELS[q.type] ?? 'Pregunta'}</Badge>
         </div>
         <p className="text-fg font-bold text-lg mb-6"><MathText content={q.q} /></p>
+        <QuestionScene key={`escena-${idx}`} type={q.type} done={answered} />
         {renderQuestion()}
 
         {/* Resultado de la pregunta: se ANUNCIA a lectores de pantalla y no depende solo del color. */}

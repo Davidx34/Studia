@@ -2,6 +2,7 @@
 import { useState, useRef, useLayoutEffect, useCallback, useEffect, useMemo } from 'react';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { MathText } from '@/components/MathText';
+import { PixelBurst } from '@/components/pixel/PixelUI';
 
 interface Pair {
   term: string;
@@ -222,7 +223,7 @@ export function LessonQuestionMatch({
               y2={l.y2}
               stroke={!checked ? 'rgb(var(--c-primary))' : l.ok ? 'rgb(var(--c-success))' : 'rgb(var(--c-danger))'}
               strokeWidth={3}
-              strokeLinecap="round"
+              strokeLinecap="square"
               className="transition-all duration-300"
             />
           ))}
@@ -236,17 +237,18 @@ export function LessonQuestionMatch({
               onClick={() => handleTermClick(termIdx)}
               disabled={locked || checking}
               aria-pressed={selectedTerm === termIdx}
+              type="button"
               className={
-                'w-full text-left p-3 rounded-lg text-sm font-medium border-2 transition-all ' +
+                'px-box px-btn w-full min-h-[48px] text-left p-3 text-sm font-medium ' +
                 (isTermCorrect(termIdx)
-                  ? 'bg-success/15 border-success text-fg'
+                  ? 'px-right text-fg'
                   : isTermWrong(termIdx)
-                  ? 'bg-danger/15 border-danger text-fg'
+                  ? 'px-wrong text-fg'
                   : selectedTerm === termIdx
-                  ? 'bg-primary border-accent text-on-primary scale-[1.03]'
+                  ? 'px-primary'
                   : connections[termIdx] !== undefined
-                  ? 'bg-primary/20 border-primary/60 text-fg'
-                  : 'bg-surface-2 border-line-strong text-fg hover:border-primary')
+                  ? 'px-picked text-fg'
+                  : 'text-fg')
               }
             >
               <span className="flex items-center justify-between gap-2">
@@ -269,15 +271,16 @@ export function LessonQuestionMatch({
                 ref={(el) => { defRefs.current[defPos] = el; }}
                 onClick={() => handleDefClick(defPos)}
                 disabled={locked || checking}
+                type="button"
                 className={
-                  'w-full text-left p-3 rounded-lg text-sm border-2 transition-all ' +
+                  'px-box px-btn w-full min-h-[48px] text-left p-3 text-sm text-fg ' +
                   (usedByTermIdx !== null && isTermCorrect(usedByTermIdx)
-                    ? 'bg-success/15 border-success text-fg'
+                    ? 'px-right'
                     : usedByTermIdx !== null && isTermWrong(usedByTermIdx)
-                    ? 'bg-danger/15 border-danger text-fg'
+                    ? 'px-wrong'
                     : usedByTermIdx !== null
-                    ? 'bg-primary/15 border-primary/40 text-fg'
-                    : 'bg-primary/10 border-primary/30 text-fg hover:border-primary')
+                    ? 'px-picked'
+                    : '')
                 }
               >
                 <MathText content={defText(defPos)} />
@@ -291,7 +294,7 @@ export function LessonQuestionMatch({
         <button
           onClick={handleVerify}
           disabled={!allConnected || checking}
-          className="w-full p-4 rounded-lg bg-primary text-on-primary font-bold hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-box px-btn px-primary w-full p-4 font-mono font-bold uppercase tracking-wide disabled:opacity-40 disabled:cursor-not-allowed"
         >
           {checking ? 'Comprobando…' : 'Verificar conexiones'}
         </button>
@@ -310,14 +313,14 @@ export function LessonQuestionMatch({
           {(serverMode ? verdict?.final !== true : attempts + 1 < MAX_ATTEMPTS) ? (
             <button
               onClick={handleRetry}
-              className="flex-1 p-4 rounded-lg bg-surface-2 border border-line text-fg font-bold hover:brightness-110"
+              className="px-box px-btn flex-1 p-4 text-fg font-bold"
             >
               Reintentar ({serverMode ? (verdict?.triesLeft ?? 0) : MAX_ATTEMPTS - attempts - 1} intentos restantes)
             </button>
           ) : (
             <button
               onClick={handleReveal}
-              className="flex-1 p-4 rounded-lg bg-surface-2 border border-line text-fg font-bold hover:brightness-110"
+              className="px-box px-btn flex-1 p-4 text-fg font-bold"
             >
               Ver respuesta correcta
             </button>
@@ -325,38 +328,11 @@ export function LessonQuestionMatch({
         </div>
       )}
 
-      {checked && allCorrect && <MiniConfetti />}
-    </div>
-  );
-}
-
-function MiniConfetti() {
-  const particles = useMemo(
-    () =>
-      Array.from({ length: 16 }).map((_, i) => ({
-        id: i,
-        left: Math.random() * 100,
-        delay: Math.random() * 0.3,
-        color: ['#10b981', '#a855f7', '#fde047', '#3b82f6'][i % 4],
-      })),
-    []
-  );
-  return (
-    <div className="relative h-0 pointer-events-none">
-      {particles.map((p) => (
-        <div
-          key={p.id}
-          className="absolute top-0 w-2 h-2 rounded-full animate-mini-confetti"
-          style={{ left: `${p.left}%`, background: p.color, animationDelay: `${p.delay}s` }}
-        />
-      ))}
-      <style jsx>{`
-        @keyframes mini-confetti {
-          0% { transform: translateY(0) rotate(0deg); opacity: 1; }
-          100% { transform: translateY(60px) rotate(360deg); opacity: 0; }
-        }
-        .animate-mini-confetti { animation: mini-confetti 0.9s ease-out forwards; }
-      `}</style>
+      {checked && allCorrect && (
+        <div className="relative h-16">
+          <PixelBurst />
+        </div>
+      )}
     </div>
   );
 }
