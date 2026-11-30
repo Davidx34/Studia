@@ -1,6 +1,10 @@
 'use client';
 import { useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
+import { useSoundFx } from '@/lib/sound/useSoundFx';
+import { PixelSprite } from '@/components/pixel/PixelSprite';
+import { PixelBurst, PixelStage } from '@/components/pixel/PixelUI';
+import { MAGNIFIER, suspect, type Mood } from '@/components/pixel/sprites';
 import { CHECK_ERROR, idList, textOrNull, type GameCheck } from './serverCheck';
 
 interface Statement {
@@ -16,9 +20,10 @@ interface GameData {
   exposicion_del_impostor?: string;
 }
 
-// Minijuego 2 del catalogo (El Impostor Cognitivo): tap-to-accuse, un solo
-// intento — 2 afirmaciones verdaderas y 1 falsa ("el impostor"), el
-// estudiante debe señalar cual es la falsa.
+const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F'];
+
+// Minijuego 2 del catalogo (El Impostor Cognitivo), en 8 bits: cada afirmacion la «declara» un sospechoso y uno miente.
+// Un solo intento: tocar al que miente. Los sonidos de acierto y error los pone la leccion; aqui solo suena el toque.
 //
 // Con `check` (calificacion en el servidor) la solucion llega DESPUES de acusar.
 export function ImpostorCognitivoGame({
@@ -35,6 +40,7 @@ export function ImpostorCognitivoGame({
   const statements = gameData.statements || [];
   const onCorrectAnswer = useTonitoStore((s) => s.onCorrectAnswer);
   const onWrongAnswer = useTonitoStore((s) => s.onWrongAnswer);
+  const { play } = useSoundFx();
 
   const [accusedId, setAccusedId] = useState<number | null>(null);
   const [finished, setFinished] = useState<'won' | 'lost' | null>(null);
@@ -58,6 +64,7 @@ export function ImpostorCognitivoGame({
 
   async function handleAccuse(st: Statement) {
     if (locked) return;
+    play('click');
     setAccusedId(st.id);
     setError(null);
     if (!check) {
@@ -77,47 +84,63 @@ export function ImpostorCognitivoGame({
   }
 
   const isImpostor = (s: Statement) => (revealed ? revealed.impostorIds.includes(s.id) : s.is_impostor === true);
-  const impostor = statements.find(isImpostor);
+  const impostorIndex = statements.findIndex(isImpostor);
+  const impostor = statements[impostorIndex];
   const explanation = revealed ? revealed.explanation : gameData.exposicion_del_impostor;
+  const moodOf = (st: Statement): Mood => (finished === null ? 'neutral' : isImpostor(st) ? 'villain' : 'happy');
 
   return (
     <div className="space-y-4">
       {gameData.context && <p className="text-fg-muted text-sm">{gameData.context}</p>}
-      <p className="text-primary-text text-xs font-semibold uppercase tracking-wide">
-        🕵️ ¿Cuál de estas afirmaciones es el impostor (falsa)?
-      </p>
 
-      <div className="space-y-2">
-        {statements.map((st) => {
+      <PixelStage mission="Misión: detective" goal="Uno de los sospechosos miente. ¡Acusa al que dice algo falso!">
+        {statements.map((st, i) => (
+          <div key={st.id} className="flex flex-col items-center">
+            <PixelSprite sprite={suspect(i, moodOf(st))} size={56} className={finished === null ? 'px-bob' : 'px-pop'} />
+            <span className="font-mono text-xs font-bold text-on-primary bg-primary px-1.5">{LETTERS[i]}</span>
+          </div>
+        ))}
+        <PixelSprite sprite={MAGNIFIER} size={32} className="self-center" />
+      </PixelStage>
+
+      <ul className="space-y-3">
+        {statements.map((st, i) => {
           const isAccused = accusedId === st.id;
-          const revealAsImpostor = finished !== null && isImpostor(st);
+          const liar = finished !== null && isImpostor(st);
+          const cleared = finished !== null && !liar;
           return (
-            <button
-              key={st.id}
-              onClick={() => handleAccuse(st)}
-              disabled={locked}
-              className={
-                'w-full text-left p-4 rounded-lg border-2 text-sm font-medium transition-all ' +
-                (revealAsImpostor
-                  ? 'bg-danger/15 border-danger text-fg'
-                  : isAccused
-                  ? finished === 'won'
-                    ? 'bg-success/15 border-success text-fg'
-                    : finished === 'lost'
-                    ? 'bg-danger/15 border-danger text-fg'
-                    : 'bg-primary/10 border-primary text-fg'
-                  : finished !== null
-                  ? 'bg-surface-2 border-line-strong text-fg-muted'
-                  : 'bg-surface-2 border-line-strong text-fg hover:border-primary')
-              }
-            >
-              {st.text} {revealAsImpostor && '🎭'}
-            </button>
+            <li key={st.id}>
+              <button
+                type="button"
+                onClick={() => handleAccuse(st)}
+                disabled={locked}
+                aria-pressed={isAccused}
+                className={
+                  'px-box px-btn w-full min-h-[64px] flex items-center gap-3 text-left p-3 text-sm font-medium text-fg ' +
+                  (liar ? '!border-danger !bg-danger/15' : isAccused && checking ? '!border-primary !bg-primary/10' : cleared ? 'opacity-80' : '') +
+                  (isAccused && finished === 'lost' ? ' px-shake' : '')
+                }
+              >
+                <PixelSprite sprite={suspect(i, moodOf(st))} size={40} className="shrink-0" />
+                <span className="flex-1 min-w-0">
+                  <span className="block font-mono text-xs font-bold uppercase tracking-widest text-fg-muted">
+                    Sospechoso {LETTERS[i]}
+                    {liar ? ' · mentía' : cleared ? ' · decía la verdad' : ''}
+                    {isAccused && finished !== null ? ' · lo acusaste' : ''}
+                  </span>
+                  {st.text}
+                </span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ul>
 
-      {checking && <p className="text-fg-muted text-sm" aria-live="polite">Comprobando…</p>}
+      {checking && (
+        <p className="font-mono text-sm text-fg-muted" aria-live="polite">
+          Comprobando…
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-danger text-sm">
           {error}
@@ -125,15 +148,17 @@ export function ImpostorCognitivoGame({
       )}
 
       {finished === 'won' && (
-        <div className="bg-success/10 border border-success p-4 rounded-lg">
-          <p className="text-success font-bold">🎉 ¡Atrapaste al impostor!</p>
+        <div role="status" className="px-box !border-success !bg-success/10 p-4">
+          <PixelBurst />
+          <p className="font-mono font-bold uppercase tracking-wide text-success">¡Atrapaste al impostor!</p>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
         </div>
       )}
 
       {finished === 'lost' && (
-        <div className="bg-primary/10 border border-primary/40 p-4 rounded-lg">
-          <p className="text-primary-text font-bold">El impostor era: "{impostor?.text}"</p>
+        <div role="status" className="px-box !border-primary p-4">
+          <p className="font-mono font-bold uppercase tracking-wide text-primary-text">{impostor ? `El impostor era el sospechoso ${LETTERS[impostorIndex]}` : 'No era el impostor'}</p>
+          {impostor && <p className="text-fg text-sm mt-1">«{impostor.text}»</p>}
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
         </div>
       )}
