@@ -1,8 +1,7 @@
 // Generacion de fichas de lectura y flashcards a partir del Markdown del material.
-// Cohere primero y el resto de la pasarela de IA de respaldo (mismo patron que la generacion de preguntas). El orquestador recibe la
-// funcion que llama al modelo para poder probarlo sin red.
+// El orquestador recibe la funcion que llama al modelo para poder probarlo sin red. Que modelo va primero esta al final del archivo.
 
-import { routeText, describeAttempts, hasProviderFor, chainWithCohere } from '@/lib/ai/gateway';
+import { routeText, describeAttempts, hasProviderFor, chainWithCohere, type Candidate } from '@/lib/ai/gateway';
 import { sanitizeLogged } from '@/lib/security/promptSanitizer';
 import type { ChunkGroup } from './grouping';
 import { extractJsonObject, validateGroupCards, type FichaCard, type FlashCard } from './validate';
@@ -104,27 +103,50 @@ export async function generateStudyCards(
 }
 
 // ── Llamada real al modelo ──
-// Por la pasarela de IA: Cohere va primero (como siempre) y, si no responde, siguen los proveedores de la cadena "study" (Cerebras, Groq, Mistral,
-// OpenRouter... lo que tenga llave) con cortacircuito y orden adaptativo. Antes eran dos llamadas a mano (Cohere y OpenRouter) sin cortacircuito.
-export function hasStudyProvider(): boolean {
-  return !!process.env.COHERE_API_KEY || hasProviderFor('study');
+// Dos caminos, elegidos por medicion (2026-11-30, docs/IA_MODELOS_Y_PRESUPUESTO.md):
+//   - callStudyModel (memoria de la clase, plan por cortes, preguntas de examen y fichas): Gemini 3.5 Flash primero y, si no responde, Cohere y el resto de la pasarela.
+//   - callLabModel (diseño de laboratorios): Cohere primero y SIN Gemini, que daba por insuficiente un material que si alcanzaba.
+// Si el entorno fija AI_CHAIN_STUDY manda el entorno; sin llave de Gemini todo queda como antes.
+export const STUDY_QUALITY_MODEL = 'gemini-3.5-flash';
+
+export function studyChain(env: Record<string, string | undefined> = process.env): Candidate[] {
+  const base = chainWithCohere('study', 'first', env);
+  if (env.AI_CHAIN_STUDY?.trim() || !env.GEMINI_API_KEY) return base;
+  const head: Candidate = { provider: 'gemini', model: env.STUDY_MODEL?.trim() || STUDY_QUALITY_MODEL };
+  return [head, ...base.filter((c) => !(c.provider === head.provider && c.model === head.model))];
 }
 
-export const callStudyModel: ModelCaller = async (prompt) => {
-  const chain = chainWithCohere('study', 'first');
-  if (chain.length === 0) return null;
-  const r = await routeText<string>({
-    task: 'study',
-    prompt,
-    maxTokens: 4096,
-    temperature: 0.3,
-    chain,
-    validate: (text) => (text.trim() ? { value: text, quality: 1 } : null),
-  });
-  if (!r.ok) {
-    console.warn(`[study] sin proveedor utilizable (${r.reason}): ${describeAttempts(r.attempts)}`);
-    return null;
-  }
-  if (r.provider !== 'cohere') console.log(`[LLM_FALLBACK] fichas servidas por ${r.provider}/${r.model}`);
-  return r.value;
-};
+export function labChain(env: Record<string, string | undefined> = process.env): Candidate[] {
+  const base = chainWithCohere('study', 'first', env);
+  if (env.AI_CHAIN_STUDY?.trim()) return base;
+  const others = base.filter((c) => c.provider !== 'gemini');
+  return others.length > 0 ? others : base;
+}
+
+export function hasStudyProvider(): boolean {
+  return !!process.env.COHERE_API_KEY || !!process.env.GEMINI_API_KEY || hasProviderFor('study');
+}
+
+function caller(chainOf: () => Candidate[]): ModelCaller {
+  return async (prompt) => {
+    const chain = chainOf();
+    if (chain.length === 0) return null;
+    const r = await routeText<string>({
+      task: 'study',
+      prompt,
+      maxTokens: 4096,
+      temperature: 0.3,
+      chain,
+      validate: (text) => (text.trim() ? { value: text, quality: 1 } : null),
+    });
+    if (!r.ok) {
+      console.warn(`[study] sin proveedor utilizable (${r.reason}): ${describeAttempts(r.attempts)}`);
+      return null;
+    }
+    if (r.provider !== chain[0].provider) console.log(`[LLM_FALLBACK] estudio servido por ${r.provider}/${r.model} en lugar de ${chain[0].provider}`);
+    return r.value;
+  };
+}
+
+export const callStudyModel: ModelCaller = caller(studyChain);
+export const callLabModel: ModelCaller = caller(labChain);

@@ -6,7 +6,7 @@
 
 import { generateEmbedding } from '@/lib/embeddings/generate';
 import { retrieveContext } from '@/lib/rag/retrieve';
-import { routeText, describeAttempts, hasProviderFor, chainFor, chainWithCohere } from '@/lib/ai/gateway';
+import { routeText, describeAttempts, hasProviderFor, chainFor, chainWithCohere, type Candidate } from '@/lib/ai/gateway';
 import { protectLatexBackslashes, escapeInvalidJsonBackslashes } from '@/lib/json/latexJson';
 
 export const RAG_MATCH_COUNT = 5;
@@ -386,7 +386,7 @@ export function extractJsonQuestions(text: string): any[] | null {
 
 // Hay al menos un proveedor con el que generar preguntas.
 export function hasGenerationProvider(): boolean {
-  return !!process.env.COHERE_API_KEY || hasProviderFor('generation');
+  return !!process.env.COHERE_API_KEY || !!process.env.GEMINI_API_KEY || hasProviderFor('generation');
 }
 
 // QUIEN GENERA PRIMERO. Por defecto Cohere (Aya Expanse 32B) y la pasarela de IA solo de respaldo. Con GENERATION_PRIMARY=gateway la pasarela va PRIMERO
@@ -406,11 +406,23 @@ let warnedNotGemini = false;
 //     cambiar), 3 si es el unico. Si su cuota diaria/mensual se agoto (y la salud persistente esta activa) ni se intenta.
 //   - El prompt ya pide JSON con {"questions":[...]} y el parser es el de siempre (extractJsonQuestions, con la proteccion de LaTeX de latexJson.ts), asi
 //     que el resto del pipeline (validacion, tipos permitidos, guardado) no cambia.
+// Medido el 2026-11-30 sobre 3 modulos reales (juez con segunda opinion): Gemini 3.5 Flash 96 % aprobadas, 3.5 Flash-Lite 79 %, Cohere 75 %. Flash va PRIMERO; Cohere y el resto de la cadena quedan de
+// respaldo en el orden que diga GENERATION_PRIMARY. AI_CHAIN_GENERATION manda sobre esto, y sin llave de Gemini todo queda como antes.
+export const GENERATION_QUALITY_MODEL = 'gemini-3.5-flash';
+
+export function questionChain(env: Record<string, string | undefined> = process.env): Candidate[] {
+  const gatewayFirst = generationPrimary(env) === 'gateway' && hasProviderFor('generation', env);
+  const base = chainWithCohere('generation', gatewayFirst ? 'last' : 'first', env);
+  if (env.AI_CHAIN_GENERATION?.trim() || !env.GEMINI_API_KEY) return base;
+  const head: Candidate = { provider: 'gemini', model: env.GENERATION_MODEL?.trim() || GENERATION_QUALITY_MODEL };
+  return [head, ...base.filter((c) => !(c.provider === head.provider && c.model === head.model))];
+}
+
 export async function callCohere(prompt: string, expectedCount?: number): Promise<any[] | null> {
   const fallbackAvailable = hasProviderFor('generation');
   const gatewayFirst = generationPrimary() === 'gateway' && fallbackAvailable;
 
-  if (gatewayFirst) {
+  if (gatewayFirst && (process.env.AI_CHAIN_GENERATION?.trim() || !process.env.GEMINI_API_KEY)) {
     const first = chainFor('generation')[0];
     if (first && first.provider !== 'gemini' && !warnedNotGemini) {
       warnedNotGemini = true;
@@ -418,7 +430,7 @@ export async function callCohere(prompt: string, expectedCount?: number): Promis
     }
   }
 
-  const chain = chainWithCohere('generation', gatewayFirst ? 'last' : 'first');
+  const chain = questionChain();
   if (chain.length === 0) return null;
   const cohereTries = gatewayFirst || fallbackAvailable ? 2 : 3;
 
@@ -442,7 +454,7 @@ export async function callCohere(prompt: string, expectedCount?: number): Promis
     console.warn(`[callCohere] sin proveedor utilizable (${r.reason}): ${describeAttempts(r.attempts)}`);
     return null;
   }
-  if (r.provider !== 'cohere') console.log(`[LLM_FALLBACK] generacion servida por ${r.provider}/${r.model}: ${r.value.length} preguntas (${describeAttempts(r.attempts)})`);
+  if (r.provider !== chain[0].provider) console.log(`[LLM_FALLBACK] generacion servida por ${r.provider}/${r.model}: ${r.value.length} preguntas (${describeAttempts(r.attempts)})`);
   else if (r.attempts.length > 1) console.log(`[callCohere] ${describeAttempts(r.attempts)}`);
   return r.value;
 }

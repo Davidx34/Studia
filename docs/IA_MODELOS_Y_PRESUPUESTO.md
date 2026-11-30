@@ -152,3 +152,32 @@ Un modelo 2.5 puesto a propósito por entorno (`GEMINI_MODEL_*`) se respeta: lla
 **No se tocó** la copia de las funciones de borde de Supabase (`supabase/functions/_shared/geminiModels.ts`): mantiene el 2.5 primero para no cambiar donde ya funciona y se auto-corrige saltando los 404. Cambiarla exige desplegar las funciones; se puede ajustar sin código con el secreto `GEMINI_MODELS="gemini-3.5-flash-lite,gemini-3.5-flash"`.
 
 **Con créditos disponibles** conviene además `AI_PROFILE=paid` (variable de entorno en Vercel): pone a Gemini 3.5 Flash-Lite al frente de las cadenas de generación, análisis y estudio de la pasarela y a 3.5 Flash en el juez.
+
+## Gemini 3.5 Flash como modelo principal (2026-11-30)
+
+Decisión del dueño: priorizar la efectividad sobre el costo.
+
+| Función | Va primero | Respaldo | Se cambia con |
+|---|---|---|---|
+| Preguntas de lecciones | Gemini 3.5 Flash | Cohere y la pasarela | `GENERATION_MODEL` o `AI_CHAIN_GENERATION` |
+| Memoria, plan por cortes, preguntas de examen, fichas | Gemini 3.5 Flash | Cohere y la pasarela | `STUDY_MODEL` o `AI_CHAIN_STUDY` |
+| Diseño de laboratorios | Cohere | la pasarela **sin Gemini** | `AI_CHAIN_STUDY` |
+
+Sin `GEMINI_API_KEY` todo queda como antes. Los apartados anteriores que dicen «Cohere primero» describen el comportamiento previo.
+
+### Medido
+- Preguntas (3 módulos reales, 8 por módulo, juez con segunda opinión): aprobadas Flash 23/24 (96 %), Flash-Lite 19/24 (79 %), Cohere 18/24 (75 %). El juez es Gemini Flash: puede favorecer al mismo modelo.
+- Camino real con evidencia obligatoria (4 módulos, escrituras interceptadas): sobreviven a las compuertas Flash-Lite 23 de 46, Flash 18 de 46. Una sola corrida.
+- Preguntas de examen: se acepta el 88 % con Flash frente al 59 % con Cohere. Plan por cortes: aprueba.
+- Memoria (6 textos cortos): conceptos recuperados Flash 95-99 %, Cohere 75-84 %; Cohere no encontró ninguna causa. `eval:memory` sigue sin aprobar por causas imprecisas (33 % frente a un máximo de 20 %).
+- Laboratorios: Gemini daba por insuficiente un material suficiente. Con la instrucción de requisitos corregida, Cohere aprueba y Flash falló 2 de 3 corridas.
+- gpt-oss (Groq) cortó 2 de 3 bloques reales: descartado para leer materiales.
+
+### Pendiente
+- Confirmar el plan de la llave de Gemini en producción: si es gratuita, la cuota puede agotarse y se usará el respaldo.
+- La llave local de Cohere es de prueba (1 000 llamadas al mes; no permitida en producción según Cohere). Revisar la de Vercel.
+- Generador y juez son ahora el mismo modelo: la protección es la segunda opinión de otra familia.
+- La memoria ya construida no cambia hasta reconstruirla.
+
+### Kimi y DeepSeek: no se agregan por ahora
+No se midieron (no hay llaves). Ver la discusión antes de enviarles material de clase: DeepSeek declara guardar datos en China y los términos de Moonshot permitirían usar el contenido para mejorar sus servicios.

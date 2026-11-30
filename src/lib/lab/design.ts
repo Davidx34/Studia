@@ -74,7 +74,8 @@ ${list || '(todavía no hay conceptos)'}
 
 Tu tarea: decir QUÉ CONCEPTOS HACEN FALTA para construir ese experimento con fidelidad (las variables, las relaciones y las fórmulas del modelo).
 - Cuando el concepto exista en la lista, usa su NOMBRE EXACTO. Si hace falta algo que NO está en la lista, escríbelo de todos modos (así sabremos que falta en los materiales): NO lo des por sabido.
-- "esencial": true si sin eso no se puede armar el modelo; false si solo enriquece.
+- "esencial": true SOLO si sin ese concepto no se pueden escribir las fórmulas que calculan el experimento, o si el profesor lo nombra en lo que pide. La teoría que sirve para explicar o interpretar los resultados (por importante que sea) va con false.
+- NO pidas como requisito aparte las variables, constantes o unidades que forman parte de una fórmula de un concepto de la lista, ni las cantidades que el propio experimento mueve o calcula: ya vienen con esa fórmula. Pide los conceptos, leyes y relaciones principales, no cada símbolo.
 - "formula": true si para simularlo hace falta la ECUACIÓN de ese concepto.
 - Entre 2 y ${DESIGN_LIMITS.requirements} requisitos.
 - Si lo pedido NO es un experimento numérico que se pueda simular, responde {"requisitos": null, "motivo": "explicación breve"}.
