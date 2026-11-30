@@ -5,10 +5,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { MathText } from '@/components/MathText';
-import { listeningMinutes, toSections } from '@/lib/audiobook/speech';
+import { forVoice, listeningMinutes, toSections } from '@/lib/audiobook/speech';
+import { rankSpanishVoices, voiceQuality } from '@/lib/audiobook/voices';
 
 const RATES = [0.75, 1, 1.25, 1.5];
 const PREFS = 'studia_audio';
+const SECTION_PAUSE_MS = 600;
 
 // El almacenamiento del navegador puede no estar disponible (ventana privada): nunca rompe el reproductor.
 const read = (k: string): string | null => {
@@ -45,8 +47,9 @@ export function AudioBook({ materialId, chunks }: { materialId: string; chunks: 
   const settings = useRef({ rate: 1, voice: null as SpeechSynthesisVoice | null });
   const currentRef = useRef<HTMLButtonElement | null>(null);
 
-  const spanish = useMemo(() => voices.filter((v) => v.lang.toLowerCase().startsWith('es')), [voices]);
-  const voice = spanish.find((v) => v.voiceURI === voiceId) ?? spanish.find((v) => v.localService) ?? spanish[0] ?? null;
+  // De la que mejor suena a la que peor: sin elegir nada se usa la mejor que tenga el navegador.
+  const spanish = useMemo(() => rankSpanishVoices(voices), [voices]);
+  const voice = spanish.find((v) => v.voiceURI === voiceId) ?? spanish[0] ?? null;
   settings.current = { rate, voice };
 
   const stop = useCallback(() => {
@@ -94,11 +97,15 @@ export function AudioBook({ materialId, chunks }: { materialId: string; chunks: 
         }
         setIndex(i);
         write(`${PREFS}_pos_${materialId}`, String(i));
-        const u = new SpeechSynthesisUtterance(flat[i].spoken);
+        const u = new SpeechSynthesisUtterance(forVoice(flat[i].spoken));
         u.voice = settings.current.voice;
         u.lang = settings.current.voice?.lang ?? 'es-ES';
         u.rate = settings.current.rate;
-        u.onend = () => say(i + 1);
+        // Al cambiar de seccion se respira, como al leer en voz alta.
+        u.onend = () => {
+          if (i + 1 < flat.length && flat[i + 1].section !== flat[i].section) setTimeout(() => say(i + 1), SECTION_PAUSE_MS);
+          else say(i + 1);
+        };
         u.onerror = (e) => {
           if (mine !== turn.current || e.error === 'interrupted' || e.error === 'canceled') return;
           setPlaying(false);
@@ -210,6 +217,7 @@ export function AudioBook({ materialId, chunks }: { materialId: string; chunks: 
               >
                 {spanish.map((v) => (
                   <option key={v.voiceURI} value={v.voiceURI}>
+                    {voiceQuality(v) === 'natural' ? '★ ' : ''}
                     {v.name}
                     {v.localService ? '' : ' (usa internet)'}
                   </option>
@@ -220,6 +228,9 @@ export function AudioBook({ materialId, chunks }: { materialId: string; chunks: 
         </div>
 
         {voices.length > 0 && spanish.length === 0 && <p className="text-sm text-fg">Este dispositivo no tiene una voz en español instalada: puede sonar con acento extraño. Puedes añadirla en los ajustes de voz de tu equipo.</p>}
+        {voice && voiceQuality(voice) === 'basica' && (
+          <p className="text-xs text-fg-muted">¿La voz suena robótica? Abre Stud.ia en Microsoft Edge: trae voces en español más naturales (marcadas con ★) y gratuitas.</p>
+        )}
         {voice && !voice.localService && <p className="text-xs text-fg-muted">Esta voz la genera un servicio del navegador por internet: el texto del material se le envía para leerlo.</p>}
         {error && (
           <p role="alert" className="text-sm text-danger">
