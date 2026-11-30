@@ -69,6 +69,8 @@ Devuelve:
 
 REGLAS
 - NO inventes: si el texto no lo menciona, no lo incluyas. No agregues conocimiento externo.
+- Incluye en "conceptos" TODO lo que el texto nombra y de lo que dice algo (lugares, pueblos, personas, instituciones, cosas estudiadas, partes), también lo secundario, con importancia baja. Todo nombre que uses en "relaciones" debe estar en "conceptos".
+- "nombre" es el sustantivo tal como lo escribe el texto: no le añadas adjetivos ni lo conviertas en una acción o un suceso («Atenas», no «Fundación de Atenas»; «el consejo», no «Consejo Ateniense»).
 - Solo relaciones que el texto deje ver (los dos conceptos aparecen juntos).
 - Todo es texto plano: sin HTML, sin Markdown, sin LaTeX.
 - Prefiere pocos conceptos bien definidos a muchos vagos.
@@ -85,6 +87,8 @@ Devuelve:
 
 REGLAS
 - NO inventes: si el texto no lo menciona, no lo incluyas. No agregues conocimiento externo.
+- Incluye cada magnitud, variable o idea que el texto nombra, aunque solo aparezca dentro de la explicación de otra. Todo nombre que uses en "relaciones" debe estar en "conceptos".
+- "nombre" va en palabras, como lo escribe el texto y sin símbolos entre paréntesis (el símbolo va en "formula").
 - Todo es texto plano: sin HTML, sin Markdown, sin LaTeX.
 - Prefiere pocos conceptos bien definidos a muchos vagos.
 - Toda ecuación que aparezca en el texto (con un signo =) debe quedar registrada en el campo "formula" del concepto del que habla, o como un concepto de tipo "formula".
@@ -117,7 +121,8 @@ export function supportedBy(text: string, a: string, b: string): boolean {
 
 // ¿El texto expresa una CAUSA? La IA usaba "causa" para cualquier vinculo (y a veces al reves: "el natron causa la momificacion"). Solo se conserva si la frase trae una
 // expresion causal; si no, es una conexion neutra.
-const CAUSAL_CUE = /\b(porque|por eso|por ello|por lo que|de ahi|debido a|a causa de|se deb(?:e|en|ia|ian|io|ieron) a|fue la causa|causo|causa de|causaron|provoco|provocaron|origino|originaron|produjo|genero|llevo a|condujo|como consecuencia|consecuencia de|gracias a|resultado de|a raiz de|dio lugar|motivo|desencadeno|ocasiono|obligo|forzo|impulso|permitio|ya que|puesto que|dado que|por ende|en consecuencia|por consiguiente|por tanto|por lo tanto|desemboco|trajo consigo|tuvo como resultado|dio origen|da lugar|dan lugar|hizo que|hicieron que)\b/;
+// En espanol «a»/«de» + «el» se contraen («debido al riego», «a causa del frio»): sin el `l?` esas frases no se veian. Y las ciencias se escriben en presente («provoca»), no solo en pasado («provocó»).
+const CAUSAL_CUE = /\b(porque|por eso|por ello|por lo que|de ahi|debido al?|a causa del?|se deb(?:e|en|ia|ian|io|ieron) al?|fue la causa|causo|causa del?|causaron|causan|provoca|provocan|provoco|provocaron|origina|originan|origino|originaron|produce|producen|produjo|genera|generan|genero|lleva al?|llevan al?|llevo al?|conduce|conducen|condujo|como consecuencia|consecuencia del?|gracias al?|resultado del?|a raiz del?|dio lugar|motivo|desencadena|desencadenan|desencadeno|ocasiona|ocasionan|ocasiono|obliga|obligan|obligo|forzo|impulsa|impulsan|impulso|permite|permiten|permitio|ya que|puesto que|dado que|por ende|en consecuencia|por consiguiente|por tanto|por lo tanto|desemboco|trajo consigo|tuvo como resultado|dio origen|da lugar|dan lugar|hizo que|hicieron que)\b/;
 export function hasCausalCue(windowText: string): boolean {
   return CAUSAL_CUE.test(fold(windowText));
 }
@@ -148,8 +153,8 @@ export function hasCausalLink(text: string, a: string, b: string): boolean {
 // "debido a las crecidas, la agricultura prospero"); con un verbo causal ("provoco / permitio / llevo a...") o "por eso", la causa viene ANTES ("la agricultura permitio el crecimiento").
 // Las expresiones ambiguas ("causa de", "motivo": "la causa de X fue Y" y "X es causa de Y" son opuestas) no fijan un sentido y se aceptan como antes. La IA a veces invierte el
 // sentido (medido con el modelo real: "agricultura -> crecidas del Nilo"); aqui se descarta.
-const CAUSE_AFTER_CUE = /\b(porque|debido a|a causa de|gracias a|ya que|puesto que|dado que|se deb(?:e|en|ia|ian|io|ieron) a|a raiz de|como consecuencia de|consecuencia de|resultado de)\b/;
-const CAUSE_BEFORE_CUE = /\b(por eso|por ello|por lo que|de ahi|por ende|por consiguiente|por tanto|por lo tanto|en consecuencia|como consecuencia|provoco|provocaron|origino|originaron|produjo|genero|llevo a|condujo|causo|causaron|dio lugar|dio origen|da lugar|dan lugar|desencadeno|ocasiono|obligo|forzo|impulso|permitio|desemboco|trajo consigo|tuvo como resultado|hizo que|hicieron que)\b/;
+const CAUSE_AFTER_CUE = /\b(porque|debido al?|a causa del?|gracias al?|ya que|puesto que|dado que|se deb(?:e|en|ia|ian|io|ieron) al?|a raiz del?|como consecuencia del?|consecuencia del?|resultado del?)\b/;
+const CAUSE_BEFORE_CUE = /\b(por eso|por ello|por lo que|de ahi|por ende|por consiguiente|por tanto|por lo tanto|en consecuencia|como consecuencia|provoca|provocan|provoco|provocaron|origina|originan|origino|originaron|produce|producen|produjo|genera|generan|genero|lleva al?|llevan al?|llevo al?|conduce|conducen|condujo|causo|causaron|causan|dio lugar|dio origen|da lugar|dan lugar|desencadena|desencadenan|desencadeno|ocasiona|ocasionan|ocasiono|obliga|obligan|obligo|forzo|impulsa|impulsan|impulso|permite|permiten|permitio|desemboco|trajo consigo|tuvo como resultado|hizo que|hicieron que)\b/;
 
 // Donde (en el texto sin tildes) aparece por primera vez una palabra del concepto; -1 si ninguna.
 function firstMention(folded: string, concept: string): number {
@@ -179,6 +184,14 @@ export function causeBeforeEffect(sentence: string, cause: string, effect: strin
   return pc > first.at && (pe < first.at || pe > pc);
 }
 
+// La IA suele anotar el simbolo en el nombre («Precios (p_x, p_y)», «Ingreso (M)»): el concepto es «Precios». Solo se quita un parentesis final hecho de simbolos de una letra (con subindice); una sigla
+// como «(TMS)» se conserva.
+const SYMBOL_SUFFIX = /\s*\(\s*[A-Za-zα-ω](?:_\{?[A-Za-z0-9]{1,3}\}?)?(?:\s*,\s*[A-Za-zα-ω](?:_\{?[A-Za-z0-9]{1,3}\}?)?)*\s*\)\s*$/;
+export function withoutSymbolSuffix(name: string): string {
+  const clean = name.replace(SYMBOL_SUFFIX, '').trim();
+  return clean.length >= 3 ? clean : name;
+}
+
 export interface GroupResult {
   extraction: MaterialExtraction;
   // Conceptos propuestos que se descartaron por no apoyarse en el texto (la IA "alucino") o por mal formados.
@@ -201,7 +214,7 @@ export function parseExtraction(text: string, group: ChunkGroup, materialId: str
       rejected++;
       continue;
     }
-    const name = sanitizeText(raw.nombre, MEMORY_LIMITS.name);
+    const name = withoutSymbolSuffix(sanitizeText(raw.nombre, MEMORY_LIMITS.name));
     const key = normalizeKey(name);
     if (name.length < 2 || key.length < 2 || byKey[key]) {
       rejected++;
@@ -243,8 +256,8 @@ export function parseExtraction(text: string, group: ChunkGroup, materialId: str
   if (Array.isArray(parsed.relaciones)) {
     for (const raw of parsed.relaciones.slice(0, MEMORY_LIMITS.conceptsPerGroup * 4)) {
       if (!isObj(raw)) continue;
-      const from = normalizeKey(sanitizeText(raw.de, MEMORY_LIMITS.name));
-      const to = normalizeKey(sanitizeText(raw.a, MEMORY_LIMITS.name));
+      const from = normalizeKey(withoutSymbolSuffix(sanitizeText(raw.de, MEMORY_LIMITS.name)));
+      const to = normalizeKey(withoutSymbolSuffix(sanitizeText(raw.a, MEMORY_LIMITS.name)));
       // Solo entre conceptos que ya se aceptaron.
       if (!byKey[from] || !byKey[to] || from === to) continue;
       let relation: Relation = (RELATIONS as readonly string[]).indexOf(String(raw.tipo)) >= 0 ? (raw.tipo as Relation) : 'relacionado';
