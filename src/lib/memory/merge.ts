@@ -51,7 +51,7 @@ function compatible(a: ConceptKind, b: ConceptKind): boolean {
 const SPECIFICITY: Record<ConceptKind, number> = { formula: 9, ley: 8, variable: 7, evento: 6, persona: 6, grupo: 6, lugar: 6, periodo: 6, obra: 6, objetivo: 3, ejemplo: 2, concepto: 1, definicion: 0 };
 
 function mergeSources(list: SourceRef[][]): SourceRef[] {
-  const byMaterial: Record<string, Record<number, true>> = {};
+  const byMaterial: Record<string, Record<number, true>> = Object.create(null);
   for (const refs of list) {
     for (const r of refs) {
       const m = (byMaterial[r.materialId] = byMaterial[r.materialId] ?? {});
@@ -103,14 +103,14 @@ export function mergeGraphs(inputs: MaterialGraph[], opts: { blend?: boolean; de
     }
   }
 
-  const clusters: Record<number, number[]> = {};
+  const clusters: Record<number, number[]> = Object.create(null);
   flat.forEach((_, i) => {
     const r = sets.find(i);
     (clusters[r] = clusters[r] ?? []).push(i);
   });
 
   // 2. Un concepto por grupo.
-  const keyMap: Record<string, string> = {};
+  const keyMap: Record<string, string> = Object.create(null);
   const merged: Concept[] = [];
   for (const root of Object.keys(clusters)) {
     const members = clusters[Number(root)].map((i) => flat[i]);
@@ -141,13 +141,13 @@ export function mergeGraphs(inputs: MaterialGraph[], opts: { blend?: boolean; de
   const kept = merged.slice(0, MEMORY_LIMITS.conceptsPerClass);
   const dropped = merged.length - kept.length;
   kept.sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const present: Record<string, true> = {};
+  const present: Record<string, true> = Object.create(null);
   kept.forEach((c) => {
     present[c.key] = true;
   });
 
   // 4. Relaciones: reasignar a los nodos fusionados, sumar repetidas y descartar lazos y huerfanas.
-  const acc: Record<string, Edge> = {};
+  const acc: Record<string, Edge> = Object.create(null);
   for (const m of inputs) {
     for (const e of m.graph.edges) {
       const from = keyMap[e.from];

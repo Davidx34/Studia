@@ -1,6 +1,6 @@
 // Utilidades de texto de la memoria: claves normalizadas, palabras y similitud. Todo determinista y sin red.
 
-const STOPWORDS: Record<string, true> = {};
+const STOPWORDS: Record<string, true> = Object.create(null);
 'de del la las el los un una unos unas y o u e en a al con por para su sus se que es son ser como mas menos entre sobre segun sin lo le les este esta estos estas ese esa eso the of and'
   .split(' ')
   .forEach((w) => {
@@ -48,7 +48,7 @@ export function dice(a: string, b: string): number {
   const A = bigrams(a);
   const B = bigrams(b);
   if (A.length === 0 || B.length === 0) return 0;
-  const count: Record<string, number> = {};
+  const count: Record<string, number> = Object.create(null);
   for (const x of A) count[x] = (count[x] ?? 0) + 1;
   let inter = 0;
   for (const y of B) {

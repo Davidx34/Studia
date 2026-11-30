@@ -49,7 +49,7 @@ const NOTE_TEXT: Record<Exclude<CoverageNote, 'ok'>, string> = {
 };
 
 function best(concepts: Concept[], index: ReturnType<typeof buildIndex>, term: string): { concept: Concept; score: number } | null {
-  const byKey: Record<string, Concept> = {};
+  const byKey: Record<string, Concept> = Object.create(null);
   concepts.forEach((c) => {
     byKey[c.key] = c;
   });
@@ -92,11 +92,11 @@ export function assessCoverage(requirements: Requirement[], graph: Graph): Cover
   const weak = items.filter((i) => !i.essential && !i.covered).map((i) => `«${i.term}»: ${NOTE_TEXT[i.note as Exclude<CoverageNote, 'ok'>]}`);
 
   // Prerrequisitos de lo cubierto que la clase nombra pero no explica.
-  const byKey: Record<string, Concept> = {};
+  const byKey: Record<string, Concept> = Object.create(null);
   graph.concepts.forEach((c) => {
     byKey[c.key] = c;
   });
-  const seen: Record<string, true> = {};
+  const seen: Record<string, true> = Object.create(null);
   for (const i of items) {
     if (!i.covered || !i.key) continue;
     for (const p of prerequisitesOf(graph, i.key)) {

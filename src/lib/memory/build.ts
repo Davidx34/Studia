@@ -158,7 +158,7 @@ export async function runMemoryBuild(admin: any, classroomId: string, call: Mode
     const list: { id: string; display_name: string | null; filename: string | null }[] = materials ?? [];
 
     const { data: existing } = await admin.from('class_memory_material').select('material_id, status, content_hash, extraction, stats').eq('classroom_id', classroomId);
-    const known: Record<string, Known> = {};
+    const known: Record<string, Known> = Object.create(null);
     for (const r of existing ?? []) known[r.material_id] = r;
 
     const graphs: MaterialGraph[] = [];
