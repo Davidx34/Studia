@@ -6,7 +6,8 @@ export interface Pcm {
   sampleRate: number;
 }
 
-export const MP3_KBPS = 32;
+// No bajar de 40: ver isSilentEncoding.
+export const MP3_KBPS = 48;
 
 /** Lee un WAV PCM de 16 bits y un canal; null si no lo es. */
 export function parseWav(bytes: Buffer): Pcm | null {
@@ -32,6 +33,20 @@ export function parseWav(bytes: Buffer): Pcm | null {
   return null;
 }
 
+/**
+ * Un MP3 mudo es casi todo ceros (85 % medido); uno con voz, menos del 10 %. Con la entrada en silencio no se juzga.
+ * REGRESION 2026-11-30: a 32 kbps y 24 kHz esta libreria devolvia silencio SIN dar error y se guardaron 78 minutos mudos.
+ */
+export function isSilentEncoding(mp3: Buffer, samples: Int16Array): boolean {
+  let sum = 0;
+  for (let i = 0; i < samples.length; i++) sum += Math.abs(samples[i]);
+  if (sum / Math.max(1, samples.length) < 200) return false;
+  let zeros = 0;
+  for (let i = 0; i < mp3.length; i++) if (mp3[i] === 0) zeros++;
+  return zeros / Math.max(1, mp3.length) > 0.4;
+}
+
+/** Lanza si el resultado sale mudo: es preferible fallar a guardar silencio. */
 export function pcmToMp3({ samples, sampleRate }: Pcm): Buffer {
   const encoder = new Mp3Encoder(1, sampleRate, MP3_KBPS);
   const parts: Buffer[] = [];
@@ -42,7 +57,9 @@ export function pcmToMp3({ samples, sampleRate }: Pcm): Buffer {
   }
   const tail = encoder.flush();
   if (tail.length) parts.push(Buffer.from(tail));
-  return Buffer.concat(parts);
+  const mp3 = Buffer.concat(parts);
+  if (isSilentEncoding(mp3, samples)) throw new Error('el audio comprimido salio mudo');
+  return mp3;
 }
 
 export const secondsOf = ({ samples, sampleRate }: Pcm): number => Math.round((samples.length / sampleRate) * 10) / 10;

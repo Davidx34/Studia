@@ -3,6 +3,8 @@ import { createHash } from 'node:crypto';
 import { forVoice, toSections } from './speech';
 
 export const BLOCK_CHARS = 1200;
+// Cambiarla obliga a regenerar el audio ya guardado (la huella deja de coincidir). «2»: los de 32 kbps salieron mudos.
+export const ENCODING_VERSION = '2';
 
 export interface Block {
   title: string;
@@ -19,7 +21,7 @@ export function toBlocks(chunks: readonly { content: string }[], maxChars = BLOC
     const flush = () => {
       if (spoken.length === 0) return;
       const text = spoken.join(' ');
-      blocks.push({ title: section.title, content: content.join(' '), spoken: text, hash: createHash('sha256').update(text).digest('hex') });
+      blocks.push({ title: section.title, content: content.join(' '), spoken: text, hash: createHash('sha256').update(`${ENCODING_VERSION}:${text}`).digest('hex') });
       content = [];
       spoken = [];
     };
