@@ -43,7 +43,7 @@ export default function ClassroomTabs({ classroomId, pendingReview = 0 }: { clas
               <Icon aria-hidden="true" className="w-4 h-4" />
               {group.label}
               {pending > 0 && (
-                <span className="min-w-[1.25rem] px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none text-center bg-warning/20 border border-warning/40 text-fg">
+                <span className="min-w-[1.25rem] px-1.5 py-0.5 rounded-full text-[11px] font-bold leading-none text-center bg-accent/20 border border-accent/50 text-fg">
                   {pending > 99 ? '99+' : pending}
                   <span className="sr-only"> por revisar</span>
                 </span>

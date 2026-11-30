@@ -53,6 +53,15 @@ export const QUOTA_POLICIES = {
       { seconds: 86400, limit: 80 },
     ],
   },
+  // Sugerencias del panel del profesor: una llamada (dos si la primera no sirve) por clic.
+  teacherInsights: {
+    bucket: 'teacher.ideas',
+    rules: [
+      { seconds: 60, limit: 3 },
+      { seconds: 3600, limit: 15 },
+      { seconds: 86400, limit: 40 },
+    ],
+  },
   labDesign: {
     bucket: 'lab.design',
     rules: [
