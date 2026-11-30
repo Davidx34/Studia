@@ -1,6 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
+import { useSoundFx } from '@/lib/sound/useSoundFx';
+import { PixelResult } from '@/components/pixel/PixelUI';
 import { CHECK_ERROR, idList, textOrNull, type GameCheck } from './serverCheck';
 
 interface GameData {
@@ -46,6 +48,7 @@ export function ElDescifrador({
   const onCorrectAnswer = useTonitoStore((s) => s.onCorrectAnswer);
   const onWrongAnswer = useTonitoStore((s) => s.onWrongAnswer);
 
+  const { play } = useSoundFx();
   const [guessed, setGuessed] = useState<Set<string>>(new Set());
   const [wrongCount, setWrongCount] = useState(0);
   const [hintsRevealed, setHintsRevealed] = useState(0);
@@ -92,6 +95,7 @@ export function ElDescifrador({
     if (locked) return;
     const norm = letterKey(letter);
     if (guessed.has(norm)) return;
+    play('click');
 
     if (!check) {
       const nextGuessed = new Set(guessed);
@@ -183,7 +187,7 @@ export function ElDescifrador({
     <div className="space-y-4">
       <p className="text-fg-muted text-sm">{gameData.initial_clue}</p>
 
-      <div className="bg-surface-2 rounded-lg p-5 text-center">
+      <div className="px-box p-5 text-center overflow-x-auto">
         <div className="text-3xl font-mono tracking-[0.3em] text-fg">
           {displayWord.map((ch, i) => (
             <span key={i} className={ch === '_' ? 'text-primary-text' : 'text-fg'}>
@@ -194,20 +198,21 @@ export function ElDescifrador({
       </div>
 
       <div className="flex items-center justify-between text-xs text-fg-muted">
-        <span>❌ {wrongCount}/{MAX_WRONG} intentos fallidos</span>
+        <span className="font-mono font-bold">{wrongCount}/{MAX_WRONG} intentos fallidos</span>
         <button
           onClick={handleHint}
           disabled={locked || hintsRevealed >= hintTotal}
-          className="px-3 py-1 rounded-lg bg-accent/15 border border-accent/50 text-accent-text disabled:opacity-40 disabled:cursor-not-allowed hover:bg-accent/25"
+          type="button"
+          className="px-box px-btn min-h-[44px] px-3 font-bold text-accent-text disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          💡 Pista ({hintsRevealed}/{hintTotal})
+          Pista ({hintsRevealed}/{hintTotal})
         </button>
       </div>
 
       {hintsShown.length > 0 && !finished && (
         <div className="space-y-1">
           {hintsShown.map((h, i) => (
-            <p key={i} className="text-xs text-fg bg-accent/10 border border-accent/40 rounded-lg px-3 py-2">
+            <p key={i} className="px-box text-xs text-fg px-3 py-2">
               Pista {i + 1}: {h}
             </p>
           ))}
@@ -227,13 +232,9 @@ export function ElDescifrador({
               onClick={() => handleLetterClick(letter)}
               disabled={locked || used}
               aria-label={used ? `${letter}: ${isHit ? 'acierto' : 'fallo'}` : letter}
+              type="button"
               className={
-                'aspect-square rounded-lg text-sm font-bold border-2 transition-all ' +
-                (isHit
-                  ? 'bg-success/15 border-success text-fg'
-                  : isMiss
-                  ? 'bg-danger/10 border-danger text-danger'
-                  : 'bg-surface-2 border-line-strong text-fg hover:border-primary disabled:opacity-30')
+                'px-key aspect-square text-sm font-mono font-bold ' + (isHit ? 'px-right text-fg' : isMiss ? 'px-wrong text-danger' : 'text-fg disabled:opacity-30')
               }
             >
               {letter}
@@ -242,14 +243,14 @@ export function ElDescifrador({
         })}
       </div>
 
-      {busy && <p className="text-fg-muted text-sm" aria-live="polite">Comprobando…</p>}
+      {busy && <p className="font-mono text-sm text-fg-muted" aria-live="polite">Comprobando…</p>}
       {error && (
         <div className="space-y-2">
           <p role="alert" className="text-danger text-sm">
             {error}
           </p>
           {check && gameOver && finished === null && (
-            <button onClick={() => finalize(guessed)} disabled={busy} className="px-3 py-2 rounded-lg bg-primary text-on-primary text-sm font-bold disabled:opacity-40">
+            <button onClick={() => finalize(guessed)} disabled={busy} className="px-box px-btn px-primary px-3 py-2 text-sm font-bold disabled:opacity-40">
               Reintentar
             </button>
           )}
@@ -257,17 +258,15 @@ export function ElDescifrador({
       )}
 
       {finished === 'won' && (
-        <div className="bg-success/10 border border-success p-4 rounded-lg">
-          <p className="text-success font-bold">🎉 ¡Descifraste "{shownWord || (revealed?.word ?? '')}"!</p>
+        <PixelResult won title={`¡Descifraste "${shownWord || (revealed?.word ?? '')}"!`}>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
 
       {finished === 'lost' && (
-        <div className="bg-primary/10 border border-primary/40 p-4 rounded-lg">
-          <p className="text-primary-text font-bold">La palabra era: {shownWord}</p>
+        <PixelResult won={false} title={`La palabra era: ${shownWord}`}>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
     </div>
   );

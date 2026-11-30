@@ -1,6 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
+import { useSoundFx } from '@/lib/sound/useSoundFx';
+import { PixelResult } from '@/components/pixel/PixelUI';
 import { CHECK_ERROR, boolList, idList, textOrNull, type GameCheck } from './serverCheck';
 
 interface TimelineItem {
@@ -48,6 +50,7 @@ export function TimelineGame({
   const onCorrectAnswer = useTonitoStore((s) => s.onCorrectAnswer);
   const onWrongAnswer = useTonitoStore((s) => s.onWrongAnswer);
 
+  const { play } = useSoundFx();
   const order = useMemo(() => shuffledIndices(items.length), [items]);
 
   const [placed, setPlaced] = useState<number[]>([]); // indices (en `items`) en el orden que el estudiante tapeo
@@ -65,6 +68,7 @@ export function TimelineGame({
 
   function handleTapBank(idx: number) {
     if (locked || feedback) return;
+    play('click');
     setPlaced((prev) => [...prev, idx]);
   }
 
@@ -148,18 +152,13 @@ export function TimelineGame({
               key={pos}
               onClick={() => item && handleTapSlot(pos)}
               disabled={locked || !item}
+              type="button"
               className={
-                'w-full flex items-center gap-3 p-3 rounded-lg text-left border-2 transition-all ' +
-                (finished === 'won'
-                  ? 'bg-success/15 border-success text-fg'
-                  : wrongHere
-                  ? 'bg-danger/10 border-danger text-fg'
-                  : item
-                  ? 'bg-primary/20 border-primary/60 text-fg'
-                  : 'bg-surface-2 border-dashed border-line-strong text-fg-muted')
+                'px-box w-full min-h-[56px] flex items-center gap-3 p-3 text-left ' +
+                (finished === 'won' ? 'px-right text-fg' : wrongHere ? 'px-wrong px-shake text-fg' : item ? 'px-btn px-picked text-fg' : 'px-empty text-fg-muted')
               }
             >
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-black/25 flex items-center justify-center text-xs font-bold">
+              <span className="flex-shrink-0 w-7 h-7 bg-primary text-on-primary flex items-center justify-center font-mono text-xs font-bold">
                 {pos + 1}
               </span>
               <span className="flex-1">{item ? item.text : 'Toca un evento para colocarlo aquí'}</span>
@@ -170,12 +169,12 @@ export function TimelineGame({
       </div>
 
       {feedback === 'wrong' && (
-        <div className="bg-danger/10 border border-danger p-3 rounded-lg text-fg text-sm font-medium">
+        <div role="status" className="px-box px-wrong p-3 text-fg text-sm font-medium">
           Ese orden no es correcto. Intenta de nuevo ({MAX_ATTEMPTS - attempts} intento{MAX_ATTEMPTS - attempts === 1 ? '' : 's'} restante{MAX_ATTEMPTS - attempts === 1 ? '' : 's'}).
         </div>
       )}
 
-      {checking && <p className="text-fg-muted text-sm" aria-live="polite">Comprobando…</p>}
+      {checking && <p className="font-mono text-sm text-fg-muted" aria-live="polite">Comprobando…</p>}
       {error && (
         <p role="alert" className="text-danger text-sm">
           {error}
@@ -190,7 +189,8 @@ export function TimelineGame({
               <button
                 key={idx}
                 onClick={() => handleTapBank(idx)}
-                className="px-3 py-2 rounded-lg bg-surface-2 border-2 border-line-strong text-fg text-sm hover:border-primary transition-all"
+                type="button"
+                className="px-box px-btn min-h-[44px] px-3 py-2 text-fg text-sm font-medium"
               >
                 {items[idx].text}
               </button>
@@ -203,29 +203,27 @@ export function TimelineGame({
         <button
           onClick={handleCheck}
           disabled={placed.length !== items.length || !!feedback}
-          className="w-full p-4 rounded-lg bg-primary text-on-primary font-bold hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+          className="px-box px-btn px-primary w-full p-4 font-mono font-bold uppercase tracking-wide disabled:opacity-40 disabled:cursor-not-allowed"
         >
           Verificar orden
         </button>
       )}
 
       {finished === 'won' && (
-        <div className="bg-success/10 border border-success p-4 rounded-lg">
-          <p className="text-success font-bold">🎉 ¡Orden correcto!</p>
+        <PixelResult won title="¡Orden correcto!">
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
 
       {finished === 'lost' && (
-        <div className="bg-primary/10 border border-primary/40 p-4 rounded-lg space-y-2">
-          <p className="text-primary-text font-bold">El orden correcto era:</p>
-          <ol className="list-decimal list-inside text-fg text-sm space-y-0.5">
+        <PixelResult won={false} title="El orden correcto era:">
+          <ol className="list-decimal list-inside text-fg text-sm space-y-0.5 mt-1">
             {correctOrder.map((item) => (
               <li key={item.id}>{item.text}{item.year ? ` (${item.year})` : ''}</li>
             ))}
           </ol>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
     </div>
   );

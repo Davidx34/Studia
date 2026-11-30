@@ -1,6 +1,10 @@
 'use client';
 import { useMemo, useRef, useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
+import { PixelSprite } from '@/components/pixel/PixelSprite';
+import { STAR } from '@/components/pixel/sprites';
+import { useSoundFx } from '@/lib/sound/useSoundFx';
+import { PixelResult } from '@/components/pixel/PixelUI';
 import { CHECK_ERROR, type GameCheck } from './serverCheck';
 
 interface Pair {
@@ -58,6 +62,7 @@ export function FlashcardGame({
   const onWrongAnswer = useTonitoStore((s) => s.onWrongAnswer);
   const showMessage = useTonitoStore((s) => s.showMessage);
 
+  const { play } = useSoundFx();
   const cards: Card[] = useMemo(() => {
     if (gameData.cards) return gameData.cards.map((c) => ({ key: c.key, text: c.text }));
     const flat: Card[] = [];
@@ -131,6 +136,7 @@ export function FlashcardGame({
     if (flipped.includes(idx)) return;
     if (matched.has(idx)) return;
     if (flipped.length === 2) return;
+    play('click');
 
     const nextFlipped = [...flipped, idx];
     setFlipped(nextFlipped);
@@ -189,9 +195,9 @@ export function FlashcardGame({
     <div className="space-y-4">
       <p className="text-fg-muted text-sm">Encuentra los pares relacionados. Toca dos tarjetas para compararlas.</p>
 
-      <div className="flex items-center justify-between text-xs text-fg-muted">
-        <span>🔁 Movimientos: {moves}</span>
-        <span>✓ Pares: {matched.size / 2}/{totalPairs}</span>
+      <div className="flex items-center justify-between font-mono text-xs font-bold text-fg-muted">
+        <span>Movimientos: {moves}</span>
+        <span>Pares: {matched.size / 2}/{totalPairs}</span>
       </div>
 
       <div className="grid grid-cols-4 gap-2">
@@ -203,6 +209,8 @@ export function FlashcardGame({
             <div key={idx} className="aspect-square [perspective:600px] relative">
               {particlesAt.includes(idx) && isMatched && <CardParticles />}
               <button
+                type="button"
+                aria-label={isFaceUp ? card.text : 'Tarjeta boca abajo'}
                 onClick={() => handleFlip(idx)}
                 disabled={locked || isMatched || resolving}
                 className="w-full h-full relative disabled:cursor-default"
@@ -215,13 +223,13 @@ export function FlashcardGame({
                 }}
               >
                 <div
-                  className="absolute inset-0 rounded-lg bg-primary/20 border-2 border-primary/60 flex items-center justify-center text-2xl"
+                  className="px-key px-picked absolute inset-0 flex items-center justify-center"
                   style={{ backfaceVisibility: 'hidden' }}
                 >
-                  ❓
+                  <PixelSprite sprite={STAR} size={24} />
                 </div>
                 <div
-                  className="absolute inset-0 rounded-lg bg-primary/15 border-2 border-primary/40 flex items-center justify-center text-fg text-[11px] font-medium text-center p-1 leading-tight"
+                  className="px-key absolute inset-0 flex items-center justify-center text-fg text-[11px] font-medium text-center p-1 leading-tight overflow-hidden"
                   style={{ backfaceVisibility: 'hidden', transform: 'rotateY(180deg)' }}
                 >
                   {card.text}
@@ -232,14 +240,14 @@ export function FlashcardGame({
         })}
       </div>
 
-      {check && resolving && flipped.length === 2 && <p className="text-fg-muted text-sm" aria-live="polite">Comprobando…</p>}
+      {check && resolving && flipped.length === 2 && <p className="font-mono text-sm text-fg-muted" aria-live="polite">Comprobando…</p>}
       {error && (
         <div className="space-y-2">
           <p role="alert" className="text-danger text-sm">
             {error}
           </p>
           {check && allMatched && !finished && (
-            <button onClick={() => finalize(matchList)} disabled={resolving} className="px-3 py-2 rounded-lg bg-primary text-on-primary text-sm font-bold disabled:opacity-40">
+            <button onClick={() => finalize(matchList)} disabled={resolving} className="px-box px-btn px-primary px-3 py-2 text-sm font-bold disabled:opacity-40">
               Reintentar
             </button>
           )}
@@ -247,13 +255,10 @@ export function FlashcardGame({
       )}
 
       {finished && (
-        <div className="bg-success/10 border border-success p-4 rounded-lg">
-          <p className="text-success font-bold">🎉 ¡Encontraste todos los pares en {moves} movimientos!</p>
+        <PixelResult won title={`¡Encontraste todos los pares en ${moves} movimientos!`}>
           <p className="text-fg text-sm mt-1">{movesLabel(moves)}</p>
-          {gameData.pedagogical_feedback && (
-            <p className="text-fg text-sm mt-1">{gameData.pedagogical_feedback}</p>
-          )}
-        </div>
+          {gameData.pedagogical_feedback && <p className="text-fg text-sm mt-1">{gameData.pedagogical_feedback}</p>}
+        </PixelResult>
       )}
     </div>
   );
@@ -274,7 +279,7 @@ function CardParticles() {
       {particles.map((p) => (
         <div
           key={p.id}
-          className="absolute top-1/2 left-1/2 w-1.5 h-1.5 rounded-full animate-card-particle"
+          className="absolute top-1/2 left-1/2 w-1.5 h-1.5 animate-card-particle motion-reduce:hidden"
           style={{
             background: p.color,
             // @ts-ignore custom prop consumido por la animacion

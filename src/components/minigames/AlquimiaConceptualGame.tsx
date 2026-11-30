@@ -1,6 +1,8 @@
 'use client';
 import { useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
+import { useSoundFx } from '@/lib/sound/useSoundFx';
+import { PixelResult } from '@/components/pixel/PixelUI';
 import { CHECK_ERROR, idList, textOrNull, type GameCheck } from './serverCheck';
 
 interface BridgeOption {
@@ -39,6 +41,7 @@ export function AlquimiaConceptualGame({
   const onCorrectAnswer = useTonitoStore((s) => s.onCorrectAnswer);
   const onWrongAnswer = useTonitoStore((s) => s.onWrongAnswer);
 
+  const { play } = useSoundFx();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [finished, setFinished] = useState<'won' | 'lost' | null>(null);
   const [checking, setChecking] = useState(false);
@@ -60,6 +63,7 @@ export function AlquimiaConceptualGame({
 
   async function handleSelect(opt: BridgeOption) {
     if (locked) return;
+    play('click');
     setSelectedId(opt.id);
     setError(null);
     if (!check) {
@@ -84,20 +88,12 @@ export function AlquimiaConceptualGame({
 
   return (
     <div className="space-y-4">
-      {gameData.fusion_title && (
-        <p className="text-primary-text text-xs font-semibold uppercase tracking-wide">
-          ⚗️ {gameData.fusion_title}
-        </p>
-      )}
+      {gameData.fusion_title && <p className="px-title text-primary-text">{gameData.fusion_title}</p>}
 
-      <div className="flex items-center justify-center gap-3 bg-surface-2 rounded-lg p-4">
-        <span className="px-3 py-1.5 rounded-lg bg-primary/10 border border-primary/40 text-fg text-sm font-bold">
-          {gameData.element_a}
-        </span>
-        <span className="text-2xl text-accent-text">→ ? →</span>
-        <span className="px-3 py-1.5 rounded-lg bg-primary/15 border border-primary/40 text-fg text-sm font-bold">
-          {gameData.element_b}
-        </span>
+      <div className="px-box flex flex-wrap items-center justify-center gap-3 p-4">
+        <span className="px-box px-picked px-3 py-1.5 text-fg text-sm font-bold">{gameData.element_a}</span>
+        <span className="font-mono text-2xl font-bold text-accent-text">→ ? →</span>
+        <span className="px-box px-picked px-3 py-1.5 text-fg text-sm font-bold">{gameData.element_b}</span>
       </div>
 
       <p className="text-fg-muted text-sm">{gameData.alchemy_enigma}</p>
@@ -110,19 +106,20 @@ export function AlquimiaConceptualGame({
               key={opt.id}
               onClick={() => handleSelect(opt)}
               disabled={locked}
+              type="button"
               className={
-                'w-full text-left p-4 rounded-lg border-2 text-sm font-medium transition-all ' +
+                'px-box px-btn w-full text-left p-4 text-sm font-medium text-fg ' +
                 (isSelected
                   ? finished === 'won'
-                    ? 'bg-success/15 border-success text-fg'
+                    ? 'px-right'
                     : finished === 'lost'
-                    ? 'bg-danger/15 border-danger text-fg'
-                    : 'bg-primary/10 border-primary text-fg'
+                    ? 'px-wrong px-shake'
+                    : 'px-picked'
                   : finished !== null && isCorrect(opt)
-                  ? 'bg-success/15 border-success text-fg'
+                  ? 'px-right'
                   : finished !== null
-                  ? 'bg-surface-2 border-line-strong text-fg-muted'
-                  : 'bg-surface-2 border-line-strong text-fg hover:border-primary')
+                  ? 'opacity-70'
+                  : '')
               }
             >
               {opt.text}
@@ -131,7 +128,7 @@ export function AlquimiaConceptualGame({
         })}
       </div>
 
-      {checking && <p className="text-fg-muted text-sm" aria-live="polite">Comprobando…</p>}
+      {checking && <p className="font-mono text-sm text-fg-muted" aria-live="polite">Comprobando…</p>}
       {error && (
         <p role="alert" className="text-danger text-sm">
           {error}
@@ -139,17 +136,15 @@ export function AlquimiaConceptualGame({
       )}
 
       {finished === 'won' && (
-        <div className="bg-success/10 border border-success p-4 rounded-lg">
-          <p className="text-success font-bold">🎉 ¡Fusión exitosa!</p>
+        <PixelResult won title="¡Fusión exitosa!">
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
 
       {finished === 'lost' && (
-        <div className="bg-primary/10 border border-primary/40 p-4 rounded-lg">
-          <p className="text-primary-text font-bold">El puente correcto era: "{correct?.text}"</p>
+        <PixelResult won={false} title={`El puente correcto era: "${correct?.text}"`}>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
     </div>
   );

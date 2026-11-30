@@ -1,6 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
+import { useSoundFx } from '@/lib/sound/useSoundFx';
+import { PixelResult } from '@/components/pixel/PixelUI';
 import { CHECK_ERROR, textOrNull, type GameCheck } from './serverCheck';
 
 interface Intervention {
@@ -44,6 +46,7 @@ export function CuartoCrisisGame({
   const showMessage = useTonitoStore((s) => s.showMessage);
   const setMood = useTonitoStore((s) => s.setMood);
 
+  const { play } = useSoundFx();
   const [selectedCode, setSelectedCode] = useState<string | null>(null);
   const [finished, setFinished] = useState<'won' | 'lost' | null>(null);
   const [timeLeft, setTimeLeft] = useState(TIME_LIMIT);
@@ -100,6 +103,7 @@ export function CuartoCrisisGame({
 
   async function handleSelect(iv: Intervention) {
     if (locked) return;
+    play('click');
     setSelectedCode(iv.action_code);
     setError(null);
     if (!check) {
@@ -126,27 +130,27 @@ export function CuartoCrisisGame({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-danger text-xs font-semibold uppercase tracking-wide">🚨 Cuarto de Crisis</p>
+        <p className="px-title text-danger">Cuarto de Crisis</p>
         <div
           className={
-            'px-3 py-1.5 rounded-lg font-mono font-bold text-sm border-2 transition-colors ' +
+            'px-box px-3 py-1.5 font-mono font-bold text-sm ' +
             (finished
-              ? 'bg-surface-2 border-line-strong text-fg-muted'
+              ? 'text-fg-muted'
               : timeUrgent
-              ? 'bg-danger/10 border-danger text-fg animate-pulse'
-              : 'bg-surface-2 border-line-strong text-fg')
+              ? 'px-wrong text-fg animate-pulse motion-reduce:animate-none'
+              : 'text-fg')
           }
         >
-          ⏱️ {timeLeft}s
+          {timeLeft}s
         </div>
       </div>
 
       <p className="text-fg-muted text-sm">{gameData.crisis_scenario}</p>
 
-      <div className="bg-surface/60 border border-line-strong rounded-lg p-3 space-y-1">
+      <div className="px-box p-3 space-y-1">
         <p className="text-xs text-fg-muted font-semibold uppercase">Telemetría</p>
         {(gameData.telemetry_data || []).map((t, i) => (
-          <p key={i} className="text-sm text-fg">📊 {t}</p>
+          <p key={i} className="font-mono text-sm text-fg">&gt; {t}</p>
         ))}
       </div>
 
@@ -158,17 +162,18 @@ export function CuartoCrisisGame({
               key={iv.action_code}
               onClick={() => handleSelect(iv)}
               disabled={locked}
+              type="button"
               className={
-                'w-full text-left p-4 rounded-lg border-2 text-sm font-medium transition-all ' +
+                'px-box px-btn w-full text-left p-4 text-sm font-medium text-fg ' +
                 (isSelected
                   ? finished === 'won'
-                    ? 'bg-success/15 border-success text-fg'
+                    ? 'px-right'
                     : finished === 'lost'
-                    ? 'bg-danger/15 border-danger text-fg'
-                    : 'bg-primary/10 border-primary text-fg'
+                    ? 'px-wrong px-shake'
+                    : 'px-picked'
                   : finished !== null
-                  ? 'bg-surface-2 border-line-strong text-fg-muted'
-                  : 'bg-surface-2 border-line-strong text-fg hover:border-primary')
+                  ? 'opacity-70'
+                  : '')
               }
             >
               <span className="font-mono text-xs text-primary-text mr-2">[{iv.action_code}]</span>
@@ -178,7 +183,7 @@ export function CuartoCrisisGame({
         })}
       </div>
 
-      {checking && <p className="text-fg-muted text-sm" aria-live="polite">Comprobando…</p>}
+      {checking && <p className="font-mono text-sm text-fg-muted" aria-live="polite">Comprobando…</p>}
       {error && (
         <p role="alert" className="text-danger text-sm">
           {error}
@@ -186,19 +191,15 @@ export function CuartoCrisisGame({
       )}
 
       {finished === 'won' && (
-        <div className="bg-success/10 border border-success p-4 rounded-lg">
-          <p className="text-success font-bold">✅ {consequence}</p>
+        <PixelResult won title={consequence || '¡Crisis contenida!'}>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
 
       {finished === 'lost' && (
-        <div className="bg-primary/10 border border-primary/40 p-4 rounded-lg">
-          <p className="text-primary-text font-bold">
-            {selected ? consequence : '⏰ Se acabó el tiempo. La crisis no fue contenida.'}
-          </p>
+        <PixelResult won={false} title={(selected ? consequence : null) || (selected ? 'La crisis no fue contenida.' : 'Se acabó el tiempo. La crisis no fue contenida.')}>
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
     </div>
   );

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTonitoStore } from '@/stores/useTonitoStore';
 import { useSoundFx } from '@/lib/sound/useSoundFx';
 import { PixelSprite } from '@/components/pixel/PixelSprite';
-import { PixelBurst, PixelStage } from '@/components/pixel/PixelUI';
+import { PixelResult, PixelStage } from '@/components/pixel/PixelUI';
 import { MAGNIFIER, suspect, type Mood } from '@/components/pixel/sprites';
 import { CHECK_ERROR, idList, textOrNull, type GameCheck } from './serverCheck';
 
@@ -100,7 +100,7 @@ export function ImpostorCognitivoGame({
             <span className="font-mono text-xs font-bold text-on-primary bg-primary px-1.5">{LETTERS[i]}</span>
           </div>
         ))}
-        <PixelSprite sprite={MAGNIFIER} size={32} className="self-center" />
+        <PixelSprite sprite={MAGNIFIER} size={32} className="self-center hidden sm:block" />
       </PixelStage>
 
       <ul className="space-y-3">
@@ -148,19 +148,16 @@ export function ImpostorCognitivoGame({
       )}
 
       {finished === 'won' && (
-        <div role="status" className="px-box !border-success !bg-success/10 p-4">
-          <PixelBurst />
-          <p className="font-mono font-bold uppercase tracking-wide text-success">¡Atrapaste al impostor!</p>
+        <PixelResult won title="¡Atrapaste al impostor!">
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
 
       {finished === 'lost' && (
-        <div role="status" className="px-box !border-primary p-4">
-          <p className="font-mono font-bold uppercase tracking-wide text-primary-text">{impostor ? `El impostor era el sospechoso ${LETTERS[impostorIndex]}` : 'No era el impostor'}</p>
+        <PixelResult won={false} title={impostor ? `El impostor era el sospechoso ${LETTERS[impostorIndex]}` : 'No era el impostor'}>
           {impostor && <p className="text-fg text-sm mt-1">«{impostor.text}»</p>}
           {explanation && <p className="text-fg text-sm mt-1">{explanation}</p>}
-        </div>
+        </PixelResult>
       )}
     </div>
   );

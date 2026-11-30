@@ -329,7 +329,18 @@ body {
 .px-btn:not(:disabled):hover { transform: translate(-1px, -1px); box-shadow: 6px 6px 0 rgb(0 0 0 / 0.35); }
 .px-btn:not(:disabled):active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 rgb(0 0 0 / 0.35); }
 .px-scene { min-height: 96px; background: linear-gradient(#2b2a6b 0 40%, #4b3f8f 40% 70%, #8a5aa8 70% 100%); }
+.px-scene.px-scene-compact { min-height: 64px; border-right: 3px solid #1b1030; border-bottom: 6px solid #3f8f4a; }
 .px-ground { height: 10px; background: repeating-linear-gradient(90deg, #3f8f4a 0 10px, #2f7340 10px 20px); border-top: 3px solid #1b1030; }
+
+/* Estados (van despues de .px-box para imponerse): cada uno va ademas con texto o icono, nunca solo color. */
+.px-box.px-right, .px-key.px-right { border-color: rgb(var(--c-success)); background: rgb(var(--c-success) / 0.15); }
+.px-box.px-wrong, .px-key.px-wrong { border-color: rgb(var(--c-danger)); background: rgb(var(--c-danger) / 0.15); }
+.px-box.px-picked, .px-key.px-picked { border-color: rgb(var(--c-primary)); background: rgb(var(--c-primary) / 0.14); }
+.px-box.px-primary { border-color: rgb(var(--c-primary)); background: rgb(var(--c-primary)); color: rgb(var(--c-on-primary)); }
+.px-box.px-empty { border-style: dashed; box-shadow: none; }
+/* Piezas pequeñas (teclas y cartas): borde y sombra mas finos para que quepan en el celular. */
+.px-key { background: rgb(var(--c-surface)); border: 2px solid rgb(var(--c-line-strong)); box-shadow: 2px 2px 0 rgb(0 0 0 / 0.35); }
+.px-title { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 
 @keyframes px-bob-kf { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes px-shake-kf { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
