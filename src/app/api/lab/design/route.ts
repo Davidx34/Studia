@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminSupabase, hasServiceRoleKey } from '@/lib/supabase/admin';
 import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody, type QuotaRpc } from '@/lib/security/rateLimit';
-import { callStudyModel, hasStudyProvider } from '@/lib/study/generate';
+import { callLabModel, hasStudyProvider } from '@/lib/study/generate';
 import { DESIGN_LIMITS, designLab } from '@/lib/lab/design';
 import { getCachedClassGraph } from '@/lib/memory/graphCache';
 
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(quotaDeniedBody(quota.retryAfterSeconds, 'diseñar un laboratorio'), { status: 429, headers: { 'Retry-After': String(quota.retryAfterSeconds) } });
     }
 
-    const result = await designLab({ idea, graph, allowPartial: force }, callStudyModel);
+    const result = await designLab({ idea, graph, allowPartial: force }, callLabModel);
     if (result.ok) {
       // El material del que mas se apoya (si es del profesor y de esta clase), para vincularlo al laboratorio.
       const count: Record<string, number> = {};

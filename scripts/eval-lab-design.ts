@@ -12,7 +12,7 @@
 
 import fs from 'fs';
 import path from 'path';
-import { callStudyModel } from '../src/lib/study/generate';
+import { callLabModel } from '../src/lib/study/generate';
 import { formatReport } from '../src/lib/evals/common';
 import { runLabDesignEval } from '../src/lib/evals/labDesignEval';
 import { LAB_GOLDEN } from '../src/lib/evals/golden/labDesignGolden';
@@ -20,7 +20,7 @@ import { LAB_GOLDEN } from '../src/lib/evals/golden/labDesignGolden';
 const save = process.argv.includes('--guardar');
 
 async function main() {
-  const report = await runLabDesignEval(LAB_GOLDEN, () => callStudyModel);
+  const report = await runLabDesignEval(LAB_GOLDEN, () => callLabModel);
   console.log(formatReport(report));
 
   if (save) {
