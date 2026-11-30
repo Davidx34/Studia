@@ -1,262 +1,181 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import { AlertCircle, BookOpen, CheckCircle2, ClipboardCheck, Plus, Target, UserCheck, Users, type LucideIcon } from 'lucide-react';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { profileStreak } from '@/lib/streak/status';
-import { Users, BookOpen, TrendingUp, AlertTriangle, ChevronRight, Plus } from 'lucide-react';
+import { buildAlerts, buildClassReport, isDemoClass, INACTIVE_DAYS } from '@/lib/teacher/attention';
+import { loadClassInput } from '@/lib/teacher/attentionLoad';
+import { classPath } from '@/lib/teacher/classNav';
+import AlertList from './AlertList';
+import InsightsPanel from './InsightsPanel';
+import { ActivityBars, TopicBars } from './charts';
 
-export default async function TeacherDashboardPage() {
+// El inicio del profesor: que necesita su atencion hoy y los datos que lo explican. Todo se lee con su sesion (RLS).
+// Las clases de ejemplo o de pruebas NUNCA se suman con las reales: se miran eligiendolas.
+export default async function TeacherDashboardPage({ searchParams }: { searchParams?: { clase?: string } }) {
   const supabase = await createServerSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect('/login');
 
-  // Cargar las clases del profesor
-  const { data: classrooms } = await supabase
-    .from('classrooms')
-    .select('*')
-    .eq('teacher_id', user.id)
-    .order('created_at', { ascending: false });
+  const { data: rows, error } = await supabase.from('classrooms').select('id, name, join_code, is_active').eq('teacher_id', user.id).order('created_at', { ascending: false });
+  if (error) return <LoadError />;
+  const classes = (rows ?? []).filter((c) => c.is_active !== false).map((c) => ({ id: c.id, name: c.name ?? 'Clase', joinCode: c.join_code }));
 
-  if (!classrooms || classrooms.length === 0) {
+  if (classes.length === 0) {
     return (
       <div className="text-center py-20">
-        <BookOpen className="w-16 h-16 text-fg-muted mx-auto mb-4" />
-        <h2 className="text-xl font-semibold text-fg mb-2">Aún no tienes clases</h2>
+        <BookOpen aria-hidden="true" className="w-16 h-16 text-fg-muted mx-auto mb-4" />
+        <h1 className="text-xl font-semibold text-fg mb-2">Aún no tienes clases activas</h1>
         <p className="text-fg-muted mb-6">Crea tu primera clase para empezar.</p>
+        <Link href="/teacher/classrooms/new" className="inline-flex min-h-[44px] items-center gap-2 px-4 rounded-lg bg-primary text-on-primary text-sm font-semibold">
+          <Plus aria-hidden="true" className="w-4 h-4" /> Crear clase
+        </Link>
       </div>
     );
   }
 
-  // Para cada clase, obtener métricas
-  const classroomIds = classrooms.map((c) => c.id);
+  const real = classes.filter((c) => !isDemoClass(c.name));
+  const selected = classes.find((c) => c.id === searchParams?.clase) ?? null;
+  const scope = selected ? [selected] : real.length ? real : classes;
+  const single = scope.length === 1 ? scope[0] : null;
 
-  // Estudiantes del profesor
-  const { data: enrollments } = await supabase
-    .from('class_enrollments')
-    .select('student_id, classroom_id')
-    .in('classroom_id', classroomIds);
+  let loaded: Awaited<ReturnType<typeof loadClassInput>>[];
+  try {
+    loaded = await Promise.all(scope.map((c) => loadClassInput(supabase, c)));
+  } catch (e) {
+    console.warn('[teacher/dashboard]', e instanceof Error ? e.message : e);
+    return <LoadError />;
+  }
 
-  const studentIds = enrollments?.map((e) => e.student_id) || [];
+  const now = new Date();
+  const reports = loaded.map((l) => buildClassReport(l.input, now));
+  const truncated = loaded.some((l) => l.truncated);
 
-  // Perfiles de los estudiantes
-  const { data: students } = await supabase
-    .from('profiles')
-    .select('id, full_name, username, streak_days, last_activity_date, timezone')
-    .in('id', studentIds);
+  const hardestIds = reports.flatMap((r) => r.topics.filter((t) => t.weak).flatMap((t) => t.hardest.map((q) => q.questionId)));
+  const { data: questions } = hardestIds.length ? await supabase.from('lesson_questions').select('id, q').in('id', hardestIds) : { data: [] };
+  const alerts = buildAlerts(reports, new Map((questions ?? []).map((q) => [q.id, q.q])));
 
-  // Módulos del profesor
-  const { count: moduleCount } = await supabase
-    .from('content_modules')
-    .select('*', { count: 'exact', head: true })
-    .eq('teacher_id', user.id);
+  // Una persona en dos clases cuenta una vez; esta activa si lo esta en alguna.
+  const studentIds = Array.from(new Set(loaded.flatMap((l) => l.input.students.map((s) => s.id))));
+  const idle = (id: string) => loaded.every((l, i) => !l.input.students.some((s) => s.id === id) || reports[i].inactive.some((p) => p.id === id));
+  const active = studentIds.filter((id) => !idle(id)).length;
+  const answers = reports.reduce((s, r) => s + r.answers, 0);
+  const accuracy = answers ? Math.round(reports.reduce((s, r) => s + (r.accuracyPct ?? 0) * r.answers, 0) / answers) : null;
+  const pending = reports.reduce((s, r) => s + r.pendingReview, 0);
 
-  // Progreso agregado de los estudiantes
-  const { data: progressRows } = await supabase
-    .from('student_progress')
-    .select('student_id, status, score')
-    .in('student_id', studentIds);
-
-  // Calcular métricas
-  const totalStudents = students?.length || 0;
-  const completedCount = progressRows?.filter((p) => p.status === 'completed').length || 0;
-  const avgScore =
-    progressRows && progressRows.length > 0
-      ? Math.round(
-          progressRows
-            .filter((p) => p.status === 'completed' && p.score !== null)
-            .reduce((sum, p) => sum + (p.score || 0), 0) /
-            (progressRows.filter((p) => p.status === 'completed').length || 1)
-        )
-      : 0;
-
-  // Estudiantes en riesgo: 3+ días sin actividad
-  const today = new Date();
-  const atRiskStudents =
-    students?.filter((s) => {
-      if (!s.last_activity_date) return true;
-      const lastDate = new Date(s.last_activity_date);
-      const daysDiff = Math.floor((today.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24));
-      return daysDiff >= 3;
-    }) || [];
-
-  // Las 3 rachas mas largas ACTIVAS: se usa la racha real (la guardada queda vieja si el estudiante lleva dias sin estudiar) y
-  // quien ya no tiene racha no aparece en el podio.
-  const topStudents = (students || [])
-    .map((s) => ({ ...s, realStreak: profileStreak(s).streak }))
-    .filter((s) => s.realStreak > 0)
-    .sort((a, b) => b.realStreak - a.realStreak)
+  // Rachas REALES (la guardada queda vieja si el estudiante lleva dias sin estudiar).
+  const { data: profiles } = studentIds.length ? await supabase.from('profiles').select('id, full_name, username, streak_days, last_activity_date, timezone').in('id', studentIds) : { data: [] };
+  const streaks = (profiles ?? [])
+    .map((p) => ({ id: p.id, name: p.full_name || p.username, days: profileStreak(p).streak }))
+    .filter((p) => p.days > 0)
+    .sort((a, b) => b.days - a.days)
     .slice(0, 3);
 
   return (
-    <div className="space-y-8">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-fg">Dashboard</h1>
-        <p className="text-fg-muted mt-1">
-          {classrooms.length} {classrooms.length === 1 ? 'clase activa' : 'clases activas'}
-        </p>
-      </div>
+    <div className="space-y-6">
+      <header className="space-y-3">
+        <h1 className="text-2xl font-bold text-fg">Panel del profesor</h1>
+        <nav aria-label="Clases que se muestran" className="flex flex-wrap gap-2">
+          {real.length > 1 && <Chip href="/teacher/dashboard" active={!selected} label={`Todas mis clases (${real.length})`} />}
+          {classes.map((c) => (
+            <Chip key={c.id} href={`/teacher/dashboard?clase=${c.id}`} active={single?.id === c.id} label={c.name} demo={isDemoClass(c.name)} />
+          ))}
+        </nav>
+        {scope.some((c) => isDemoClass(c.name)) && (
+          <p className="text-sm text-fg-muted">Estás viendo datos de ejemplo o de prueba: no se mezclan con tus clases reales.</p>
+        )}
+        {truncated && <p role="status" className="text-sm text-accent-text">Hay demasiadas respuestas para leerlas todas: las cifras usan las más recientes.</p>}
+      </header>
 
-      {/* Métricas grandes */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <MetricCard
-          icon={Users}
-          label="Estudiantes"
-          value={totalStudents}
-          accent="violet"
-        />
-        <MetricCard
-          icon={BookOpen}
-          label="Módulos creados"
-          value={moduleCount || 0}
-          accent="cyan"
-        />
-        <MetricCard
-          icon={TrendingUp}
-          label="Promedio de clase"
-          value={`${avgScore}`}
-          suffix="/100"
-          accent="emerald"
-        />
-        <MetricCard
-          icon={AlertTriangle}
-          label="En riesgo"
-          value={atRiskStudents.length}
-          accent={atRiskStudents.length > 0 ? 'amber' : 'slate'}
-        />
-      </div>
+      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <Stat icon={Users} label="Estudiantes" value={String(studentIds.length)} />
+        <Stat icon={UserCheck} label={`Activos en ${INACTIVE_DAYS} días`} value={`${active}`} note={studentIds.length ? `de ${studentIds.length}` : undefined} />
+        <Stat icon={Target} label="Aciertos" value={accuracy === null ? '—' : `${accuracy} %`} note={answers ? `${answers} preguntas respondidas` : 'sin respuestas aún'} />
+        <Stat icon={ClipboardCheck} label="Preguntas por revisar" value={String(pending)} />
+      </dl>
 
-      {/* Alerta de estudiantes en riesgo */}
-      {atRiskStudents.length > 0 && (
-        <section className="rounded-2xl bg-accent/10 border border-accent/30 p-5">
-          <div className="flex items-start gap-3 mb-4">
-            <div className="w-10 h-10 rounded-xl bg-accent/20 flex items-center justify-center flex-shrink-0">
-              <AlertTriangle className="w-5 h-5 text-accent-text" />
-            </div>
-            <div className="flex-1">
-              <h3 className="font-semibold text-fg">Estudiantes que necesitan atención</h3>
-              <p className="text-sm text-fg-muted mt-0.5">
-                Llevan 3 días o más sin actividad en la plataforma
-              </p>
-            </div>
+      <section aria-labelledby="atencion" className="space-y-3">
+        <h2 id="atencion" className="text-lg font-semibold text-fg">
+          Qué necesita tu atención hoy
+        </h2>
+        {alerts.length === 0 ? (
+          <p className="flex items-center gap-2 rounded-2xl border border-line bg-surface p-4 text-sm text-fg">
+            <CheckCircle2 aria-hidden="true" className="w-5 h-5 text-success" />
+            {studentIds.length === 0 ? 'Todavía no hay estudiantes inscritos.' : 'Nada urgente por ahora.'}
+          </p>
+        ) : (
+          <AlertList alerts={alerts} showClass={!single} />
+        )}
+      </section>
+
+      {single ? (
+        <>
+          {reports[0].topics.some((t) => t.weak) && <InsightsPanel key={single.id} classroomId={single.id} className={single.name} />}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-3">
+              <h2 className="text-base font-semibold text-fg">Aciertos por tema</h2>
+              <TopicBars topics={reports[0].topics} />
+            </section>
+            <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-3 self-start">
+              <h2 className="text-base font-semibold text-fg">Actividad de las últimas dos semanas</h2>
+              <ActivityBars activity={reports[0].activity} />
+            </section>
           </div>
-
-          <div className="space-y-2">
-            {atRiskStudents.map((s) => {
-              const daysInactive = s.last_activity_date
-                ? Math.floor(
-                    (today.getTime() - new Date(s.last_activity_date).getTime()) /
-                      (1000 * 60 * 60 * 24)
-                  )
-                : 999;
-              return (
-                <Link
-                  key={s.id}
-                  href={`/teacher/students/${s.id}`}
-                  className="flex items-center justify-between gap-3 p-3 rounded-xl bg-surface border border-line-strong hover:border-accent/40 hover:bg-surface transition group"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-gradient-to-br from-accent/30 to-accent/30 border border-accent/40 flex items-center justify-center font-bold text-accent-text text-sm flex-shrink-0">
-                      {s.full_name?.charAt(0) || s.username.charAt(0)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="font-semibold text-fg truncate">{s.full_name}</div>
-                      <div className="text-xs text-fg-muted">{profileStreak(s).streak > 0 ? `Racha de ${profileStreak(s).streak} días` : 'Sin racha activa'}</div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 flex-shrink-0">
-                    <span className="text-xs font-bold text-accent-text bg-accent/15 px-2 py-1 rounded-md border border-accent/30">
-                      {daysInactive}d
-                    </span>
-                    <ChevronRight className="w-4 h-4 text-fg-muted group-hover:text-fg-muted group-hover:translate-x-0.5 transition-all" />
-                  </div>
+        </>
+      ) : (
+        <section aria-labelledby="clases" className="space-y-3">
+          <h2 id="clases" className="text-lg font-semibold text-fg">
+            Tus clases
+          </h2>
+          <ul className="grid gap-3 md:grid-cols-2">
+            {reports.map((r) => (
+              <li key={r.id}>
+                <Link href={`/teacher/dashboard?clase=${r.id}`} className="block h-full rounded-2xl border border-line bg-surface shadow-card p-4 transition hover:border-line-strong motion-reduce:transition-none">
+                  <span className="block text-sm font-semibold text-fg">{r.name}</span>
+                  <span className="block mt-1 text-sm text-fg-muted">
+                    {r.students} estudiantes · {r.activeStudents} activos · {r.accuracyPct === null ? 'sin respuestas' : `${r.accuracyPct} % de aciertos`}
+                  </span>
+                  <span className="block mt-2 text-sm font-semibold text-primary-text">Ver detalle y pedir ideas a la IA</span>
                 </Link>
-              );
-            })}
-          </div>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
 
-      {/* Layout de dos columnas */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Top estudiantes */}
-        <section className="lg:col-span-2 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-fg">Rachas más largas</h3>
-            <Link href="/teacher/students" className="text-sm text-primary-text hover:text-primary-text">
-              Ver todos →
-            </Link>
-          </div>
-
-          <div className="space-y-2">
-            {topStudents.length === 0 && (
-              <p className="rounded-xl border border-line bg-surface p-4 text-sm text-fg-muted">Aún nadie tiene una racha activa.</p>
-            )}
-            {topStudents.map((s, idx) => {
-              const medals = ['🥇', '🥈', '🥉'];
-              return (
-                <Link
-                  key={s.id}
-                  href={`/teacher/students/${s.id}`}
-                  className="flex items-center gap-4 p-4 rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl hover:border-primary/40 transition group"
-                >
-                  <div className="text-2xl flex-shrink-0">{medals[idx]}</div>
-                  <div className="w-10 h-10 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center font-bold text-on-primary text-sm flex-shrink-0">
-                    {s.full_name?.charAt(0) || s.username.charAt(0)}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-fg truncate">{s.full_name}</div>
-                    <div className="text-xs text-fg-muted">@{s.username}</div>
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    <div className="font-bold text-primary-text">{s.realStreak}🔥</div>
-                    <div className="text-xs text-fg-muted">días seguidos</div>
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-2 self-start">
+          <h2 className="text-base font-semibold text-fg">Rachas más largas</h2>
+          {streaks.length === 0 ? (
+            <p className="text-sm text-fg-muted">Aún nadie tiene una racha activa.</p>
+          ) : (
+            <ol className="divide-y divide-line">
+              {streaks.map((s) => (
+                <li key={s.id}>
+                  <Link href={`/teacher/students/${s.id}`} className="flex min-h-[44px] items-center gap-3 text-sm text-fg">
+                    <span className="flex-1 min-w-0 truncate">{s.name}</span>
+                    <span className="tabular-nums font-semibold">{s.days} días seguidos</span>
+                  </Link>
+                </li>
+              ))}
+            </ol>
+          )}
         </section>
 
-        {/* Acciones rápidas */}
-        <section className="space-y-3">
-          <h3 className="text-lg font-semibold text-fg">Acciones rápidas</h3>
-
-          <Link
-            href="/teacher/content/new"
-            className="flex items-center gap-3 p-4 rounded-xl bg-gradient-to-br from-primary/20 to-primary/20 border border-primary/30 hover:from-primary/30 hover:to-primary/30 transition group"
-          >
-            <div className="w-10 h-10 rounded-xl bg-primary/30 flex items-center justify-center flex-shrink-0">
-              <Plus className="w-5 h-5 text-primary-text" />
-            </div>
-            <div className="flex-1 min-w-0">
-              <div className="font-semibold text-fg">Crear módulo</div>
-              <div className="text-xs text-fg-muted">Nuevo contenido para tu clase</div>
-            </div>
-          </Link>
-
-          <Link
-            href="/teacher/students"
-            className="flex items-center gap-3 p-4 rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl hover:border-primary/40 transition"
-          >
-            <div className="w-10 h-10 rounded-xl bg-primary/15 flex items-center justify-center flex-shrink-0">
-              <Users className="w-5 h-5 text-primary-text" />
-            </div>
-            <div className="flex-1">
-              <div className="font-semibold text-fg">Ver estudiantes</div>
-              <div className="text-xs text-fg-muted">{totalStudents} en total</div>
-            </div>
-          </Link>
-
-          <div className="p-4 rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl">
-            <div className="text-xs text-fg-muted uppercase tracking-wider font-semibold mb-2">
-              Código de aula
-            </div>
-            <div className="text-xl font-mono font-bold text-fg tracking-wider">
-              {classrooms[0].join_code}
-            </div>
-            <div className="text-xs text-fg-muted mt-1">Compártelo con tus estudiantes</div>
+        <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-3 self-start">
+          <h2 className="text-base font-semibold text-fg">Accesos rápidos</h2>
+          {single && (
+            <p className="text-sm text-fg-muted">
+              Código para unirse a {single.name}: <code className="font-mono font-semibold text-primary-text">{single.joinCode}</code>
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {single && <QuickLink href={classPath(single.id, 'resumen')} label="Abrir la clase" />}
+            <QuickLink href="/teacher/classrooms" label="Mis clases" />
+            <QuickLink href="/teacher/students" label="Estudiantes" />
+            <QuickLink href="/teacher/content/new" label="Crear módulo" />
           </div>
         </section>
       </div>
@@ -264,38 +183,44 @@ export default async function TeacherDashboardPage() {
   );
 }
 
-function MetricCard({
-  icon: Icon,
-  label,
-  value,
-  suffix,
-  accent,
-}: {
-  icon: any;
-  label: string;
-  value: string | number;
-  suffix?: string;
-  accent: 'violet' | 'cyan' | 'emerald' | 'amber' | 'slate';
-}) {
-  const colors = {
-    violet: { bg: 'bg-primary/10', border: 'border-primary/20', icon: 'text-primary-text', iconBg: 'bg-primary/15' },
-    cyan: { bg: 'bg-primary/10', border: 'border-primary/20', icon: 'text-primary-text', iconBg: 'bg-primary/15' },
-    emerald: { bg: 'bg-success/10', border: 'border-success/20', icon: 'text-success', iconBg: 'bg-success/15' },
-    amber: { bg: 'bg-accent/10', border: 'border-accent/30', icon: 'text-accent-text', iconBg: 'bg-accent/15' },
-    slate: { bg: 'bg-surface', border: 'border-line-strong', icon: 'text-fg-muted', iconBg: 'bg-surface-2' },
-  };
-  const c = colors[accent];
-
+function LoadError() {
+  // Si algo falla no se muestran ceros que parezcan ciertos.
   return (
-    <div className={`${c.bg} ${c.border} border rounded-2xl p-4`}>
-      <div className={`w-9 h-9 ${c.iconBg} rounded-lg flex items-center justify-center mb-3`}>
-        <Icon className={`w-4 h-4 ${c.icon}`} />
-      </div>
-      <div className="text-2xl font-bold text-fg">
-        {value}
-        {suffix && <span className="text-sm text-fg-muted font-normal ml-0.5">{suffix}</span>}
-      </div>
-      <div className="text-xs text-fg-muted mt-0.5 font-medium">{label}</div>
+    <p role="alert" className="flex items-start gap-2 rounded-2xl bg-danger/10 border border-danger/30 p-4 text-sm text-danger">
+      <AlertCircle aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0" /> No pudimos cargar el panel. Recarga la página.
+    </p>
+  );
+}
+
+function Chip({ href, active, label, demo }: { href: string; active: boolean; label: string; demo?: boolean }) {
+  return (
+    <Link
+      href={href}
+      aria-current={active ? 'true' : undefined}
+      className={`inline-flex min-h-[44px] items-center gap-2 px-3.5 rounded-xl border text-sm font-semibold transition motion-reduce:transition-none ${active ? 'bg-primary text-on-primary border-primary' : 'bg-surface border-line text-fg-muted hover:text-fg'}`}
+    >
+      {label}
+      {demo && <span className="text-[11px] uppercase tracking-wide px-1.5 py-0.5 rounded-full border border-current">ejemplo</span>}
+    </Link>
+  );
+}
+
+function Stat({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note?: string }) {
+  return (
+    <div className="rounded-2xl border border-line bg-surface shadow-card p-4">
+      <dt className="flex items-center gap-2 text-xs font-medium text-fg-muted">
+        <Icon aria-hidden="true" className="w-4 h-4 text-primary-text" /> {label}
+      </dt>
+      <dd className="mt-2 text-2xl font-bold text-fg">{value}</dd>
+      {note && <dd className="text-xs text-fg-muted">{note}</dd>}
     </div>
+  );
+}
+
+function QuickLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} className="inline-flex min-h-[44px] items-center px-3 rounded-lg border border-line-strong bg-surface-2 text-sm font-semibold text-fg transition hover:border-primary/50 motion-reduce:transition-none">
+      {label}
+    </Link>
   );
 }

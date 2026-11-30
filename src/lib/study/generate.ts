@@ -127,7 +127,7 @@ export function hasStudyProvider(): boolean {
   return !!process.env.COHERE_API_KEY || !!process.env.GEMINI_API_KEY || hasProviderFor('study');
 }
 
-function caller(chainOf: () => Candidate[]): ModelCaller {
+function caller(chainOf: () => Candidate[], limits: { timeoutMs?: number; maxAttempts?: number } = {}): ModelCaller {
   return async (prompt) => {
     const chain = chainOf();
     if (chain.length === 0) return null;
@@ -137,6 +137,7 @@ function caller(chainOf: () => Candidate[]): ModelCaller {
       maxTokens: 4096,
       temperature: 0.3,
       chain,
+      ...limits,
       validate: (text) => (text.trim() ? { value: text, quality: 1 } : null),
     });
     if (!r.ok) {
@@ -150,3 +151,6 @@ function caller(chainOf: () => Candidate[]): ModelCaller {
 
 export const callStudyModel: ModelCaller = caller(studyChain);
 export const callLabModel: ModelCaller = caller(labChain);
+// Respuestas que el profesor espera mirando la pantalla: cada modelo tiene 25 s y como mucho se prueban dos, para no pasar del tope de la ruta.
+export const INTERACTIVE_TIMEOUT_MS = 25_000;
+export const callInteractiveModel: ModelCaller = caller(studyChain, { timeoutMs: INTERACTIVE_TIMEOUT_MS, maxAttempts: 2 });

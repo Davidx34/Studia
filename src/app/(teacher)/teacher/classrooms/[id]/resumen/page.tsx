@@ -84,7 +84,7 @@ export default async function ClassSummaryPage({ params }: { params: { id: strin
               <span className="block mt-2 text-sm text-fg-muted">{s.detail}</span>
               {s.warning && (
                 <span className="mt-2 flex items-start gap-2 text-sm text-fg">
-                  <AlertTriangle aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0 text-warning" /> {s.warning}
+                  <AlertTriangle aria-hidden="true" className="w-4 h-4 mt-0.5 shrink-0 text-accent-text" /> {s.warning}
                 </span>
               )}
             </Link>
