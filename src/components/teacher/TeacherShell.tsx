@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BookOpen, Home, Users } from 'lucide-react';
+import { BookOpen, ClipboardList, Home, Users } from 'lucide-react';
 import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { cn } from '@/components/ui/cn';
@@ -11,6 +11,7 @@ const NAV = [
   { href: '/teacher/dashboard', label: 'Inicio', icon: Home },
   { href: '/teacher/classrooms', label: 'Mis clases', icon: BookOpen },
   { href: '/teacher/students', label: 'Estudiantes', icon: Users },
+  { href: '/academico', label: 'Control académico', icon: ClipboardList },
 ] as const;
 
 export interface TeacherShellUser {
