@@ -19,6 +19,8 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { ALLOWED_MIME_TYPES, MAX_FILE_SIZE_BYTES } from '@/lib/materials/constants';
+import { youtubeId } from '@/lib/materials/viewer';
+import { videoTitle } from '@/lib/materials/videoTitle';
 import { slugifyFilename } from '@/lib/materials/file-helpers';
 import { processLinkMaterial } from '@/lib/materials/processLink';
 import { processPdfMaterial, PDF_MIME } from '@/lib/materials/processPdf';
@@ -251,16 +253,21 @@ export async function addLinkMaterial(classroomId: string, url: string): Promise
     return { ok: false, error: e instanceof UnsafeUrlError ? e.message : 'URL inválida.' };
   }
 
+  // Un video se guarda para VERLO: no se le extrae texto (rendia muy poco y fallaba), asi que no alimenta preguntas ni memoria.
+  const video = youtubeId(url);
+  const title = video ? (await videoTitle(video)) ?? 'Video de la clase' : null;
+
   const { data, error } = await supabase
     .from('teaching_materials')
     .insert({
       classroom_id: classroomId,
       teacher_id: user.id,
       filename: url,
-      display_name: url,
+      display_name: title ?? url,
       source_type: 'link',
       external_url: url,
-      processing_status: 'processing',
+      processing_status: video ? 'completed' : 'processing',
+      ...(video ? { chunk_count: 0, processed_at: new Date().toISOString() } : {}),
     })
     .select('id')
     .single();
@@ -269,7 +276,7 @@ export async function addLinkMaterial(classroomId: string, url: string): Promise
     return { ok: false, error: error?.message ?? 'No se pudo registrar el link.' };
   }
 
-  await processLinkMaterial(supabase, data.id, url);
+  if (!video) await processLinkMaterial(supabase, data.id, url);
 
   revalidatePath(`/teacher/classrooms/${classroomId}/materials`);
   return { ok: true, materialId: data.id };
@@ -337,6 +344,10 @@ export async function reprocessMaterial(materialId: string) {
 
   if (!material) {
     return { ok: false as const, error: 'Material no encontrado o sin permisos.' };
+  }
+
+  if (youtubeId(material.external_url)) {
+    return { ok: false as const, error: 'Los videos se muestran tal cual: no hay nada que procesar.' };
   }
 
   // No se reprocesa un material que ya se esta procesando ni uno procesado hace segundos: cada procesamiento gasta

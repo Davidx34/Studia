@@ -22,8 +22,12 @@ describe('YouTube eliminado', () => {
     expect(src).toContain('addNotebookLMMaterial');
   });
 
-  it('la biblioteca del estudiante no incrusta videos de YouTube', () => {
-    expect(read('src/app/(student)/my-classes/[id]/library/LibraryClient.tsx')).not.toMatch(/youtube/i);
+  // 2026-12: el dueño pidio VER los videos en la app. Sigue sin extraerse texto de ellos: se guardan completos y no se procesan.
+  it('un video se guarda para verlo, sin extraerle texto ni reprocesarlo', () => {
+    const src = read('src/lib/actions/materials.ts');
+    expect(src).toContain("processing_status: video ? 'completed' : 'processing'");
+    expect(src).toContain('if (!video) await processLinkMaterial(supabase, data.id, url);');
+    expect(src).toContain('if (youtubeId(material.external_url)) {');
   });
 
   it('la migracion 061 retira la tarea programada y NO borra datos', () => {
