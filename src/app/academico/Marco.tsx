@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, CalendarCheck, ClipboardList, Eye, Home, Megaphone } from 'lucide-react';
+import { BarChart3, CalendarCheck, ClipboardList, Eye, FileText, Home, Megaphone, Target } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -27,9 +27,11 @@ export function useColegio(): Colegio {
 const SECCIONES: { href: string; nombre: string; icono: typeof Home; tono: ReturnType<typeof categoria>; roles?: string[] }[] = [
   { href: '/academico', nombre: 'Inicio', icono: Home, tono: categoria(0) },
   { href: '/academico/planilla', nombre: 'Planilla', icono: ClipboardList, tono: categoria(1) },
+  { href: '/academico/logros', nombre: 'Logros', icono: Target, tono: categoria(1) },
   { href: '/academico/asistencia', nombre: 'Asistencia', icono: CalendarCheck, tono: categoria(4) },
   { href: '/academico/citaciones', nombre: 'Citaciones', icono: Megaphone, tono: categoria(2), roles: ['rector', 'coordinador', 'secretaria'] },
   { href: '/academico/observador', nombre: 'Observador', icono: Eye, tono: categoria(5), roles: ['rector', 'coordinador', 'docente'] },
+  { href: '/academico/boletines', nombre: 'Boletines', icono: FileText, tono: categoria(0), roles: ['rector', 'coordinador', 'secretaria'] },
   { href: '/academico/reportes', nombre: 'Reportes', icono: BarChart3, tono: categoria(3) },
 ];
 
