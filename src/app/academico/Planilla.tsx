@@ -4,8 +4,11 @@
 // En el celular se ve una actividad a la vez.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { clave, escribir, resolver, valorVisible } from '@/lib/academico/cola';
-import { anularActividad, guardarActividad, type Institucion } from '@/lib/academico/datos';
+import { categoria, tonoNivel } from '@/lib/academico/colores';
+import { anularActividad, cargarHistorial, guardarActividad, type Historial, type Institucion } from '@/lib/academico/datos';
+import { indiceNivel, type Nivel } from '@/lib/academico/reportes';
 import { definitiva, leerNota, leerPegado, type Actividad } from '@/lib/academico/notas';
+import { Leyenda } from './Graficas';
 import { useNotas } from './useNotas';
 
 const BOTON = 'min-h-[44px] rounded-xl border border-line-strong px-4 text-sm font-medium text-fg hover:bg-surface-2 transition motion-reduce:transition-none';
@@ -23,13 +26,15 @@ function usePantallaAngosta() {
   return angosta;
 }
 
-export function Planilla({ usuario, institucion, asignacion, periodo }: { usuario: string; institucion: Institucion; asignacion: string; periodo: string }) {
+export function Planilla({ usuario, institucion, niveles, asignacion, periodo }: { usuario: string; institucion: Institucion; niveles: Nivel[]; asignacion: string; periodo: string }) {
   const { planilla, estado, guardado, error, rechazadas, cambiar, recargar } = useNotas(usuario, asignacion, periodo);
   const [borrador, setBorrador] = useState<{ k: string; texto: string } | null>(null);
   const [aviso, setAviso] = useState('');
   const [elegida, setElegida] = useState<string | null>(null);
   const [nueva, setNueva] = useState(false);
   const [enMovil, setEnMovil] = useState('');
+  const [casilla, setCasilla] = useState<{ actividad: string; estudiante: string } | null>(null);
+  const [historial, setHistorial] = useState<{ titulo: string; datos: Historial } | null>(null);
   const deshacer = useRef<{ k: string; valor: number | null }[]>([]);
   const tabla = useRef<HTMLTableElement>(null);
   const angosta = usePantallaAngosta();
@@ -105,6 +110,17 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
     setAviso(`${cambios.length} notas pegadas${malas ? ` y ${malas} no válidas que se dejaron como estaban` : ''}.`);
   };
 
+  const tonoDe = (componente: string) => categoria(Math.max(0, institucion.componentes.findIndex((c) => c.id === componente)));
+  const verHistorial = async () => {
+    if (!casilla) return;
+    const titulo = `${estudiantes.find((e) => e.id === casilla.estudiante)?.nombre} · ${actividades.find((a) => a.id === casilla.actividad)?.nombre}`;
+    try {
+      setHistorial({ titulo, datos: await cargarHistorial(casilla.actividad, casilla.estudiante) });
+    } catch {
+      setAviso('No se pudo consultar el historial.');
+    }
+  };
+
   const seleccionada = actividades.find((a) => a.id === elegida) ?? null;
 
   return (
@@ -128,6 +144,11 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
             }}
           >
             Deshacer
+          </button>
+        )}
+        {casilla && (
+          <button type="button" className={BOTON} onClick={() => void verHistorial()}>
+            Historial de la casilla
           </button>
         )}
         {angosta && actividades.length > 0 && (
@@ -216,6 +237,10 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
         </div>
       )}
 
+      {historial && <PanelHistorial titulo={historial.titulo} datos={historial.datos} onCerrar={() => setHistorial(null)} />}
+
+      <Leyenda niveles={niveles} maximo={escala.max} />
+
       {actividades.length === 0 ? (
         <p className="rounded-xl border border-line bg-surface p-6 text-center text-fg-muted">Este periodo todavía no tiene actividades.{editable && ' Crea la primera con «Nueva actividad».'}</p>
       ) : (
@@ -227,8 +252,8 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
                   Estudiante
                 </th>
                 {grupos.map((g) => (
-                  <th key={g.componente.id} colSpan={g.actividades.length} scope="colgroup" className="border-b border-r border-line px-2 py-1 font-semibold text-fg">
-                    {g.componente.nombre} <span className="font-normal text-fg-muted">{g.componente.peso} %</span>
+                  <th key={g.componente.id} colSpan={g.actividades.length} scope="colgroup" className={`border-b-2 border-r border-line px-2 py-1 font-bold ${tonoDe(g.componente.id).fondo} ${tonoDe(g.componente.id).texto} border-b-current`}>
+                    {g.componente.nombre} <span className="font-normal">{g.componente.peso} %</span>
                   </th>
                 ))}
                 <th rowSpan={2} scope="col" className="sticky right-0 z-30 min-w-[5.5rem] border-b border-l border-line bg-surface-2 px-2 font-semibold text-fg">
@@ -254,6 +279,8 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
             <tbody>
               {estudiantes.map((e, fila) => {
                 const d = resumen[fila];
+                const i = d.valor === null ? -1 : indiceNivel(niveles, d.valor);
+                const nivel = i < 0 ? null : { ...niveles[i], tono: tonoNivel(i, niveles.length) };
                 let columna = 0;
                 return (
                   <tr key={e.id}>
@@ -270,7 +297,7 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
                           const texto = borrador?.k === k ? borrador.texto : valor === null ? '' : String(valor);
                           const p = estado.pendientes[k];
                           return (
-                            <td key={a.id} className={`border-b border-r border-line p-0 ${p?.conflicto ? 'bg-accent/20' : valor === null ? 'bg-surface-2' : ''}`}>
+                            <td key={a.id} className={`relative border-b border-r border-line p-0 ${p?.conflicto ? 'bg-accent/20' : valor === null ? 'bg-surface-2' : ''}`}>
                               <input
                                 data-f={fila}
                                 data-c={c}
@@ -279,20 +306,27 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
                                 readOnly={!editable}
                                 value={texto}
                                 aria-label={`${e.nombre}, ${a.nombre}`}
-                                onFocus={(ev) => ev.target.select()}
+                                onFocus={(ev) => {
+                                  ev.target.select();
+                                  setCasilla({ actividad: a.id, estudiante: e.id });
+                                }}
                                 onChange={(ev) => editable && setBorrador({ k, texto: ev.target.value })}
                                 onBlur={() => confirmar(k)}
                                 onKeyDown={(ev) => teclas(ev, k, fila, c)}
                                 onPaste={(ev) => editable && pegar(ev, fila, c)}
                                 className={`h-11 w-full bg-transparent text-center text-base tabular-nums focus:bg-primary/15 ${valor !== null && valor < escala.aprobacion ? 'font-semibold text-danger' : 'text-fg'}`}
                               />
+                              {(estado.base[k]?.version ?? 0) > 1 && <span title="Esta nota se ha modificado" className="pointer-events-none absolute right-1 top-1 h-2 w-2 rounded-full bg-cat3" />}
                             </td>
                           );
                         })}
                       </Fragment>
                     ))}
                     <td className="sticky right-0 z-10 border-b border-l border-line bg-surface-2 px-2 text-center">
-                      <span className={`text-base font-semibold tabular-nums ${d.valor !== null && d.valor < escala.aprobacion ? 'text-danger' : 'text-fg'}`}>{d.valor ?? '—'}</span>
+                      <span className={`inline-block rounded-lg px-2 text-base font-bold tabular-nums ${nivel ? `${nivel.tono.fondo} ${nivel.tono.texto}` : d.valor !== null && d.valor < escala.aprobacion ? 'text-danger' : 'text-fg'}`}>
+                        {d.valor ?? '—'}
+                        {nivel && <span className="ml-1 text-xs">{nivel.sigla}</span>}
+                      </span>
                       {d.valor !== null && d.conPeso < 100 && <span className="block text-xs text-fg-muted">con {d.conPeso} %</span>}
                     </td>
                   </tr>
@@ -304,8 +338,39 @@ export function Planilla({ usuario, institucion, asignacion, periodo }: { usuari
       )}
 
       <p className="text-sm text-fg-muted">
-        {estudiantes.length} estudiantes · {faltan} notas por poner · {perdiendo} van perdiendo (menos de {escala.aprobacion})
+        {estudiantes.length} estudiantes · {faltan} notas por poner · {perdiendo} van perdiendo (menos de {escala.aprobacion}). El punto de color marca una nota que se ha modificado.
       </p>
+    </div>
+  );
+}
+
+const fecha = (iso: string) => new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
+
+function PanelHistorial({ titulo, datos, onCerrar }: { titulo: string; datos: Historial; onCerrar: () => void }) {
+  return (
+    <div className="space-y-2 rounded-xl border border-cat3 bg-surface p-3 text-sm">
+      <div className="flex items-center justify-between gap-2">
+        <p className="font-semibold">{titulo}</p>
+        <button type="button" className={BOTON} onClick={onCerrar}>
+          Cerrar
+        </button>
+      </div>
+      {!datos.actual && <p className="text-fg-muted">Esta casilla todavía no tiene nota.</p>}
+      {datos.actual && (
+        <p>
+          Ahora: <strong>{datos.actual.valor ?? 'sin nota'}</strong> · {fecha(datos.actual.en)}
+          {datos.actual.quien ? ` · ${datos.actual.quien}` : ''}
+        </p>
+      )}
+      {datos.cambios.length === 0 && datos.actual && <p className="text-fg-muted">No se ha modificado desde que se registró.</p>}
+      <ul className="space-y-1">
+        {datos.cambios.map((c, i) => (
+          <li key={i} className="text-fg-muted">
+            {c.anterior ?? 'sin nota'} → <span className="text-fg">{c.nuevo ?? 'sin nota'}</span> · {fecha(c.en)}
+            {c.quien ? ` · ${c.quien}` : ''}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -29,6 +29,17 @@
   --c-danger: 243 139 160;
   --c-on-danger: 15 23 42;
   --c-ring: 196 163 255;
+  /* Control academico: colores por modulo/componente (cat) y por nivel de desempeño (n1 bajo … n4 superior). */
+  --c-cat1: 147 197 253;
+  --c-cat2: 94 234 212;
+  --c-cat3: 252 211 77;
+  --c-cat4: 249 168 212;
+  --c-cat5: 196 181 253;
+  --c-cat6: 253 186 116;
+  --c-n1: 252 165 165;
+  --c-n2: 252 211 77;
+  --c-n3: 147 197 253;
+  --c-n4: 134 239 172;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px -12px rgb(0 0 0 / 0.5);
   color-scheme: dark;
 }
@@ -52,6 +63,16 @@ html[data-theme="light"] .theme-scope {
   --c-danger: 185 28 28;
   --c-on-danger: 255 255 255;
   --c-ring: 79 70 229;
+  --c-cat1: 29 78 216;
+  --c-cat2: 17 94 89;
+  --c-cat3: 146 64 14;
+  --c-cat4: 157 23 77;
+  --c-cat5: 91 33 182;
+  --c-cat6: 154 52 18;
+  --c-n1: 153 27 27;
+  --c-n2: 146 64 14;
+  --c-n3: 29 78 216;
+  --c-n4: 22 101 52;
   --shadow-card: 0 1px 2px rgb(30 27 75 / 0.06), 0 8px 24px -12px rgb(30 27 75 / 0.18);
   color-scheme: light;
 }

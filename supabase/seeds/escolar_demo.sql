@@ -73,3 +73,6 @@ BEGIN
      OR (p.numero = 2 AND a.nombre = 'Exposición' AND (hashtext(a.id::text || m.estudiante_id::text) & 2147483647) % 3 = 0);
 END
 $seed$;
+
+-- Despues de una carga masiva: estadisticas al dia, o los reportes salen lentos.
+ANALYZE escolar.institucion, escolar.anio_lectivo, escolar.periodo, escolar.componente, escolar.persona, escolar.membresia, escolar.grupo, escolar.matricula, escolar.asignatura, escolar.asignacion, escolar.actividad, escolar.nota, escolar.nota_historial;
