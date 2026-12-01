@@ -2,6 +2,8 @@
 
 // Buscar un estudiante y ver su ficha: datos, acudientes, notas por periodo, asistencia y convivencia.
 import { useEffect, useState } from 'react';
+import { cambiarGrupo, mensajeDeError, retirarEstudiante } from '@/lib/academico/administracion';
+import { leerGrado } from '@/lib/academico/importar';
 import { cargarEstudiantes, cargarFicha, guardarFicha, tablaDeNotas, type Acudiente, type EstudianteLista, type Ficha } from '@/lib/academico/colegio';
 import { nombreGrupo } from '@/lib/academico/notas';
 import { useColegio } from '../Marco';
@@ -56,6 +58,8 @@ function FichaEstudiante({ id }: { id: string }) {
   const [ficha, setFicha] = useState<Ficha | null>(null);
   const [aviso, setAviso] = useState('');
   const [editando, setEditando] = useState<Pick<Ficha, 'documento' | 'fecha_nacimiento' | 'acudientes'> | null>(null);
+  const [curso, setCurso] = useState({ grado: '', grupo: '' });
+  const [retirado, setRetirado] = useState(false);
 
   useEffect(() => {
     cargarFicha(id).then(setFicha).catch(() => setAviso('No se pudo abrir la ficha.'));
@@ -210,6 +214,55 @@ function FichaEstudiante({ id }: { id: string }) {
               </div>
             </form>
           )}
+        </section>
+      )}
+      {ficha.puede_editar && !retirado && (
+        <section className={`${CAJA} print:hidden`}>
+          <h3 className="font-bold">Curso y retiro</h3>
+          <form
+            className="flex flex-wrap items-end gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const grado = leerGrado(curso.grado);
+              if (grado === null || !/^[A-Za-z]$/.test(curso.grupo.trim())) return setAviso('Escribe el grado y la letra del curso nuevo.');
+              try {
+                await cambiarGrupo(id, grado, curso.grupo.trim().toUpperCase());
+                setFicha(await cargarFicha(id));
+                setAviso('Cambió de curso. Sus notas anteriores siguen en el curso donde se registraron.');
+              } catch (err) {
+                setAviso(mensajeDeError(err));
+              }
+            }}
+          >
+            <label className="w-24 text-sm text-fg-muted">
+              Grado
+              <input className={CAMPO} value={curso.grado} onChange={(e) => setCurso({ ...curso, grado: e.target.value })} />
+            </label>
+            <label className="w-24 text-sm text-fg-muted">
+              Grupo
+              <input className={CAMPO} value={curso.grupo} onChange={(e) => setCurso({ ...curso, grupo: e.target.value })} />
+            </label>
+            <button type="submit" className={BOTON}>
+              Cambiar de curso
+            </button>
+            <button
+              type="button"
+              className={BOTON}
+              onClick={async () => {
+                const motivo = window.prompt('Motivo del retiro (queda registrado; sus notas se conservan):');
+                if (!motivo) return;
+                try {
+                  await retirarEstudiante(id, motivo);
+                  setRetirado(true);
+                  setAviso('Estudiante retirado. Sus notas, asistencia e historia se conservan.');
+                } catch (err) {
+                  setAviso(mensajeDeError(err));
+                }
+              }}
+            >
+              Retirar del colegio
+            </button>
+          </form>
         </section>
       )}
       <p role="status" className="text-sm text-fg-muted print:hidden">{aviso}</p>

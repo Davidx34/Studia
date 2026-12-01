@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, HeartHandshake, Home, Megaphone, RotateCcw, School, Settings, Table2, Target, UserRound, Users } from 'lucide-react';
+import { BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, HeartHandshake, Home, Megaphone, RotateCcw, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -76,6 +76,7 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
       { href: '/academico/estudiantes', nombre: 'Estudiantes', icono: UserRound, tono: categoria(5), roles: [...ADMINISTRATIVOS, 'docente'] },
       { href: '/academico/carga', nombre: 'Carga académica', icono: Users, tono: categoria(5), roles: [...ADMINISTRATIVOS, 'docente'] },
       { href: '/academico/horarios', nombre: 'Horarios', icono: CalendarDays, tono: categoria(5), roles: [...ADMINISTRATIVOS, 'docente'] },
+      { href: '/academico/administracion', nombre: 'Administración', icono: UserCog, tono: categoria(5), roles: ['coordinador', 'secretaria'] },
     ],
   },
   { nombre: 'Configuración', icono: Settings, tono: categoria(4), secciones: [{ href: '/academico/configuracion', nombre: 'Configuración', icono: Settings, tono: categoria(4), roles: ['rector', 'coordinador'] }] },
