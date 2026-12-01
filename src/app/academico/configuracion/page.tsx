@@ -47,7 +47,7 @@ export default function ConfiguracionPage() {
       onSubmit={async (e) => {
         e.preventDefault();
         if (lista.length > 0) return;
-        if (!window.confirm('Cambiar la nota de aprobación, los porcentajes o las fechas afecta de inmediato las definitivas, los reportes y los boletines, también los de periodos pasados. ¿Guardar?')) return;
+        if (!window.confirm('Los cambios de nota de aprobación y porcentajes afectan de inmediato los periodos abiertos. Los periodos cerrados conservan sus definitivas. Cerrar un periodo las guarda; reabrirlo las vuelve a calcular. ¿Guardar?')) return;
         setOcupado(true);
         try {
           await guardarAjustes(institucion.id, a);
@@ -135,7 +135,7 @@ export default function ConfiguracionPage() {
             </div>
           );
         })}
-        <p className="text-xs text-fg-muted">Fuera de las fechas solo coordinación puede registrar. Sin fechas no hay límite. Un periodo cerrado nadie lo cambia.</p>
+        <p className="text-xs text-fg-muted">Fuera de las fechas solo coordinación puede registrar. Sin fechas no hay límite. Un periodo cerrado nadie lo cambia: al cerrarlo se guardan sus definitivas y ya no se mueven aunque cambien los porcentajes. Reabrirlo las vuelve a calcular.</p>
       </fieldset>
 
       {!fija && (

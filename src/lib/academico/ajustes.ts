@@ -8,7 +8,9 @@ export interface Recuperaciones {
   hasta: string | null;
   /** Hoy no se puede registrar notas del periodo (no aplica a coordinacion). */
   fuera_de_plazo: boolean;
-  estudiantes: { id: string; nombre: string; definitiva: number | null; recuperacion: number | null; nota: string }[];
+  cerrado?: boolean;
+  /** `final` ya trae la recuperacion y, en un periodo cerrado, las reglas congeladas. */
+  estudiantes: { id: string; nombre: string; definitiva: number | null; final?: number | null; recuperacion: number | null; nota: string }[];
 }
 
 /** La recuperacion solo cambia una definitiva perdida: queda en la mayor de las dos, sin pasar del maximo. */
