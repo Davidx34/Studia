@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, ClipboardList, Home } from 'lucide-react';
+import { BarChart3, CalendarCheck, ClipboardList, Home, Megaphone } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -24,11 +24,13 @@ export function useColegio(): Colegio {
   return c;
 }
 
-const SECCIONES = [
+const SECCIONES: { href: string; nombre: string; icono: typeof Home; tono: ReturnType<typeof categoria>; roles?: string[] }[] = [
   { href: '/academico', nombre: 'Inicio', icono: Home, tono: categoria(0) },
   { href: '/academico/planilla', nombre: 'Planilla', icono: ClipboardList, tono: categoria(1) },
+  { href: '/academico/asistencia', nombre: 'Asistencia', icono: CalendarCheck, tono: categoria(4) },
+  { href: '/academico/citaciones', nombre: 'Citaciones', icono: Megaphone, tono: categoria(2), roles: ['rector', 'coordinador', 'secretaria'] },
   { href: '/academico/reportes', nombre: 'Reportes', icono: BarChart3, tono: categoria(3) },
-] as const;
+];
 
 export function Marco({ children }: { children: React.ReactNode }) {
   const ruta = usePathname() ?? '';
@@ -52,7 +54,7 @@ export function Marco({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="theme-scope min-h-dvh bg-bg text-fg">
-      <header className="border-b border-line bg-surface">
+      <header className="border-b border-line bg-surface print:hidden">
         <div aria-hidden="true" className="flex h-1.5" style={institucion?.color ? { background: institucion.color } : undefined}>
           {!institucion?.color && [0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={`flex-1 ${categoria(i).solido}`} />)}
         </div>
@@ -79,7 +81,7 @@ export function Marco({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
         <nav aria-label="Control académico" className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3 sm:px-6">
-          {SECCIONES.map(({ href, nombre, icono: Icono, tono }) => {
+          {SECCIONES.filter((s) => !s.roles || s.roles.some((r) => institucion?.roles.includes(r))).map(({ href, nombre, icono: Icono, tono }) => {
             const aqui = ruta === href;
             return (
               <Link
