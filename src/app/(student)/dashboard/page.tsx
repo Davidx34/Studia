@@ -1,3 +1,4 @@
+import { EnlaceFamilia } from '@/components/student/EnlaceFamilia';
 import { redirect } from 'next/navigation';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { DashboardClient } from './DashboardClient';
@@ -138,6 +139,7 @@ export default async function DashboardPage() {
 
   return (
     <>
+      <EnlaceFamilia />
       <DashboardClient
         classesSection={<MyClassesSection classes={myClasses} />}
         profile={profile}
