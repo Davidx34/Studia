@@ -4,6 +4,7 @@
 // En el celular se ve una actividad a la vez.
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { clave, escribir, resolver, valorVisible } from '@/lib/academico/cola';
+import { cargarRecuperaciones, efectiva, type Recuperaciones } from '@/lib/academico/ajustes';
 import { categoria, tonoNivel } from '@/lib/academico/colores';
 import { anularActividad, cargarHistorial, guardarActividad, type Historial, type Institucion } from '@/lib/academico/datos';
 import { indiceNivel, type Nivel } from '@/lib/academico/reportes';
@@ -35,6 +36,11 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
   const [enMovil, setEnMovil] = useState('');
   const [casilla, setCasilla] = useState<{ actividad: string; estudiante: string } | null>(null);
   const [historial, setHistorial] = useState<{ titulo: string; datos: Historial } | null>(null);
+  const [recuperadas, setRecuperadas] = useState<Recuperaciones | null>(null);
+  useEffect(() => {
+    // Si falla, la planilla sigue funcionando: la base hace cumplir el plazo de todos modos.
+    cargarRecuperaciones(asignacion, periodo).then(setRecuperadas).catch(() => setRecuperadas(null));
+  }, [asignacion, periodo]);
   const deshacer = useRef<{ k: string; valor: number | null }[]>([]);
   const tabla = useRef<HTMLTableElement>(null);
   const angosta = usePantallaAngosta();
@@ -43,14 +49,21 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
   if (error && !planilla) return <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-4 text-fg">{error}</p>;
   if (!planilla) return <p role="status" className="p-4 text-fg-muted">Cargando la planilla…</p>;
 
-  const { actividades, estudiantes, puede_editar: editable, cerrado } = planilla;
+  const { actividades, estudiantes, cerrado } = planilla;
+  const fueraDePlazo = recuperadas?.fuera_de_plazo ?? false;
+  const editable = planilla.puede_editar && !fueraDePlazo;
+  const recuperacionDe = new Map((recuperadas?.estudiantes ?? []).map((r) => [r.id, r.recuperacion]));
   const visibles = angosta && actividades.length > 0 ? [actividades.find((a) => a.id === enMovil) ?? actividades[0]] : actividades;
   const grupos = institucion.componentes
     .map((c) => ({ componente: c, actividades: visibles.filter((a) => a.componente_id === c.id) }))
     .filter((g) => g.actividades.length > 0);
   const columnas = grupos.flatMap((g) => g.actividades);
 
-  const resumen = estudiantes.map((e) => definitiva(institucion.componentes, actividades, (a) => valorVisible(estado, clave(a, e.id))));
+  const resumen = estudiantes.map((e) => {
+    const d = definitiva(institucion.componentes, actividades, (a) => valorVisible(estado, clave(a, e.id)));
+    const valor = efectiva(d.valor, recuperacionDe.get(e.id) ?? null, escala.aprobacion, recuperadas?.maxima ?? escala.aprobacion);
+    return { ...d, valor, recuperada: valor !== d.valor };
+  });
   const faltan = actividades.reduce((n, a) => n + estudiantes.filter((e) => valorVisible(estado, clave(a.id, e.id)) === null).length, 0);
   const perdiendo = resumen.filter((d) => d.valor !== null && d.valor < escala.aprobacion).length;
   const pendientes = Object.keys(estado.pendientes).length;
@@ -125,6 +138,11 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
 
   return (
     <div className="space-y-3">
+      {fueraDePlazo && !cerrado && (
+        <p className="rounded-xl border border-cat3 bg-surface p-3 text-sm text-fg">
+          Estás fuera del plazo de registro ({recuperadas?.desde ?? 'sin inicio'} a {recuperadas?.hasta ?? 'sin fin'}): las notas se pueden consultar, no cambiar. Pide a coordinación que amplíe el plazo.
+        </p>
+      )}
       {cerrado && <p className="rounded-xl border border-line bg-surface-2 p-3 text-sm text-fg">Este periodo está cerrado: las notas se pueden consultar, no cambiar.</p>}
 
       <div className="flex flex-wrap items-center gap-2">
@@ -327,6 +345,7 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
                         {d.valor ?? '—'}
                         {nivel && <span className="ml-1 text-xs">{nivel.sigla}</span>}
                       </span>
+                      {d.recuperada && <span className="block text-xs text-cat2">recuperada</span>}
                       {d.valor !== null && d.conPeso < 100 && <span className="block text-xs text-fg-muted">con {d.conPeso} %</span>}
                     </td>
                   </tr>
