@@ -27,7 +27,7 @@ export interface Aviso {
   id: string;
   titulo: string;
   cuerpo: string;
-  audiencia: 'todos' | 'directivos';
+  audiencia: 'todos' | 'directivos' | 'familias';
   fecha_evento: string | null;
   publicado_en: string;
   quien: string | null;
