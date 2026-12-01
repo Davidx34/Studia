@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
+import { Accessibility, BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -57,6 +57,7 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
       { href: '/academico/asistencia', nombre: 'Asistencia', icono: CalendarCheck, tono: categoria(2) },
       { href: '/academico/citaciones', nombre: 'Citaciones', icono: Megaphone, tono: categoria(2), roles: ADMINISTRATIVOS },
       { href: '/academico/observador', nombre: 'Observador', icono: Eye, tono: categoria(2), roles: ['rector', 'coordinador', 'docente'] },
+      { href: '/academico/inclusion', nombre: 'Inclusión', icono: Accessibility, tono: categoria(2), roles: ['rector', 'coordinador', 'docente', 'orientador'] },
       { href: '/academico/orientacion', nombre: 'Orientación', icono: HeartHandshake, tono: categoria(2), roles: ['rector', 'coordinador', 'docente', 'orientador'] },
     ],
   },
