@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
+import { BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -45,6 +45,7 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
       { href: '/academico/planilla', nombre: 'Planilla', icono: ClipboardList, tono: categoria(1) },
       { href: '/academico/logros', nombre: 'Logros', icono: Target, tono: categoria(1) },
       { href: '/academico/recuperaciones', nombre: 'Recuperaciones', icono: RotateCcw, tono: categoria(1) },
+      { href: '/academico/aprendizaje', nombre: 'Aprendizaje', icono: GraduationCap, tono: categoria(1), roles: [...ADMINISTRATIVOS, 'docente'] },
       { href: '/academico/boletines', nombre: 'Boletines', icono: FileText, tono: categoria(1), roles: ADMINISTRATIVOS },
     ],
   },
@@ -65,6 +66,7 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
     tono: categoria(3),
     secciones: [
       { href: '/academico/reportes', nombre: 'Comparativos', icono: BarChart3, tono: categoria(3) },
+      { href: '/academico/panorama', nombre: 'Aprendizaje por grado', icono: GraduationCap, tono: categoria(3), roles: ADMINISTRATIVOS },
       { href: '/academico/consolidado', nombre: 'Consolidado', icono: Table2, tono: categoria(3), roles: ADMINISTRATIVOS },
     ],
   },
