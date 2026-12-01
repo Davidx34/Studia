@@ -52,7 +52,7 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
   const { actividades, estudiantes, cerrado } = planilla;
   const fueraDePlazo = recuperadas?.fuera_de_plazo ?? false;
   const editable = planilla.puede_editar && !fueraDePlazo;
-  const recuperacionDe = new Map((recuperadas?.estudiantes ?? []).map((r) => [r.id, r.recuperacion]));
+  const delServidor = new Map((recuperadas?.estudiantes ?? []).map((r) => [r.id, r]));
   const visibles = angosta && actividades.length > 0 ? [actividades.find((a) => a.id === enMovil) ?? actividades[0]] : actividades;
   const grupos = institucion.componentes
     .map((c) => ({ componente: c, actividades: visibles.filter((a) => a.componente_id === c.id) }))
@@ -61,7 +61,10 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
 
   const resumen = estudiantes.map((e) => {
     const d = definitiva(institucion.componentes, actividades, (a) => valorVisible(estado, clave(a, e.id)));
-    const valor = efectiva(d.valor, recuperacionDe.get(e.id) ?? null, escala.aprobacion, recuperadas?.maxima ?? escala.aprobacion);
+    const r = delServidor.get(e.id);
+    // Periodo cerrado: se muestra la definitiva guardada al cerrar, no una recalculada con las reglas de hoy.
+    if (cerrado && r && r.final !== undefined) return { valor: r.final, conPeso: 100, recuperada: r.final !== r.definitiva };
+    const valor = efectiva(d.valor, r?.recuperacion ?? null, escala.aprobacion, recuperadas?.maxima ?? escala.aprobacion);
     return { ...d, valor, recuperada: valor !== d.valor };
   });
   const faltan = actividades.reduce((n, a) => n + estudiantes.filter((e) => valorVisible(estado, clave(a.id, e.id)) === null).length, 0);

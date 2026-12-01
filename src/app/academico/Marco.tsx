@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, CalendarCheck, ClipboardList, Eye, FileText, Home, Megaphone, RotateCcw, Settings, Target } from 'lucide-react';
+import { BarChart3, CalendarCheck, ClipboardList, Eye, FileText, Home, Megaphone, RotateCcw, Settings, Table2, Target } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -24,18 +24,56 @@ export function useColegio(): Colegio {
   return c;
 }
 
-const SECCIONES: { href: string; nombre: string; icono: typeof Home; tono: ReturnType<typeof categoria>; roles?: string[] }[] = [
-  { href: '/academico', nombre: 'Inicio', icono: Home, tono: categoria(0) },
-  { href: '/academico/planilla', nombre: 'Planilla', icono: ClipboardList, tono: categoria(1) },
-  { href: '/academico/logros', nombre: 'Logros', icono: Target, tono: categoria(1) },
-  { href: '/academico/recuperaciones', nombre: 'Recuperaciones', icono: RotateCcw, tono: categoria(2) },
-  { href: '/academico/asistencia', nombre: 'Asistencia', icono: CalendarCheck, tono: categoria(4) },
-  { href: '/academico/citaciones', nombre: 'Citaciones', icono: Megaphone, tono: categoria(2), roles: ['rector', 'coordinador', 'secretaria'] },
-  { href: '/academico/observador', nombre: 'Observador', icono: Eye, tono: categoria(5), roles: ['rector', 'coordinador', 'docente'] },
-  { href: '/academico/boletines', nombre: 'Boletines', icono: FileText, tono: categoria(0), roles: ['rector', 'coordinador', 'secretaria'] },
-  { href: '/academico/reportes', nombre: 'Reportes', icono: BarChart3, tono: categoria(3) },
-  { href: '/academico/configuracion', nombre: 'Configuración', icono: Settings, tono: categoria(4), roles: ['rector', 'coordinador'] },
+interface Seccion {
+  href: string;
+  nombre: string;
+  icono: typeof Home;
+  tono: ReturnType<typeof categoria>;
+  roles?: string[];
+}
+
+const ADMINISTRATIVOS = ['rector', 'coordinador', 'secretaria'];
+
+// El menu va en dos niveles: el grupo y, debajo, sus pantallas.
+const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof categoria>; secciones: Seccion[] }[] = [
+  { nombre: 'Inicio', icono: Home, tono: categoria(0), secciones: [{ href: '/academico', nombre: 'Inicio', icono: Home, tono: categoria(0) }] },
+  {
+    nombre: 'Notas',
+    icono: ClipboardList,
+    tono: categoria(1),
+    secciones: [
+      { href: '/academico/planilla', nombre: 'Planilla', icono: ClipboardList, tono: categoria(1) },
+      { href: '/academico/logros', nombre: 'Logros', icono: Target, tono: categoria(1) },
+      { href: '/academico/recuperaciones', nombre: 'Recuperaciones', icono: RotateCcw, tono: categoria(1) },
+      { href: '/academico/boletines', nombre: 'Boletines', icono: FileText, tono: categoria(1), roles: ADMINISTRATIVOS },
+    ],
+  },
+  {
+    nombre: 'Convivencia',
+    icono: Eye,
+    tono: categoria(2),
+    secciones: [
+      { href: '/academico/asistencia', nombre: 'Asistencia', icono: CalendarCheck, tono: categoria(2) },
+      { href: '/academico/citaciones', nombre: 'Citaciones', icono: Megaphone, tono: categoria(2), roles: ADMINISTRATIVOS },
+      { href: '/academico/observador', nombre: 'Observador', icono: Eye, tono: categoria(2), roles: ['rector', 'coordinador', 'docente'] },
+    ],
+  },
+  {
+    nombre: 'Reportes',
+    icono: BarChart3,
+    tono: categoria(3),
+    secciones: [
+      { href: '/academico/reportes', nombre: 'Comparativos', icono: BarChart3, tono: categoria(3) },
+      { href: '/academico/consolidado', nombre: 'Consolidado', icono: Table2, tono: categoria(3), roles: ADMINISTRATIVOS },
+    ],
+  },
+  { nombre: 'Configuración', icono: Settings, tono: categoria(4), secciones: [{ href: '/academico/configuracion', nombre: 'Configuración', icono: Settings, tono: categoria(4), roles: ['rector', 'coordinador'] }] },
 ];
+
+const enlace = (activo: boolean, tono: ReturnType<typeof categoria>) =>
+  `inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition motion-reduce:transition-none ${
+    activo ? `${tono.fondo} ${tono.texto} ${tono.borde}` : 'border-transparent text-fg-muted hover:bg-surface-2 hover:text-fg'
+  }`;
 
 export function Marco({ children }: { children: React.ReactNode }) {
   const ruta = usePathname() ?? '';
@@ -56,6 +94,8 @@ export function Marco({ children }: { children: React.ReactNode }) {
   }, []);
 
   const institucion = colegio?.institucion;
+  const grupos = GRUPOS.map((g) => ({ ...g, secciones: g.secciones.filter((x) => !x.roles || x.roles.some((r) => institucion?.roles.includes(r))) })).filter((g) => g.secciones.length > 0);
+  const grupoActual = grupos.find((g) => g.secciones.some((x) => x.href === ruta));
 
   return (
     <div className="theme-scope min-h-dvh bg-bg text-fg">
@@ -85,24 +125,24 @@ export function Marco({ children }: { children: React.ReactNode }) {
             Ir a aprendizaje
           </Link>
         </div>
-        <nav aria-label="Control académico" className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3 sm:px-6 lg:flex-wrap">
-          {SECCIONES.filter((s) => !s.roles || s.roles.some((r) => institucion?.roles.includes(r))).map(({ href, nombre, icono: Icono, tono }) => {
-            const aqui = ruta === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                aria-current={aqui ? 'page' : undefined}
-                className={`inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-xl border px-4 text-sm font-semibold transition motion-reduce:transition-none ${
-                  aqui ? `${tono.fondo} ${tono.texto} ${tono.borde}` : 'border-transparent text-fg-muted hover:bg-surface-2 hover:text-fg'
-                }`}
-              >
-                <Icono aria-hidden="true" className={`h-4 w-4 ${tono.texto}`} />
+        <nav aria-label="Control académico" className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-2 sm:px-6">
+          {grupos.map(({ nombre, icono: Icono, tono, secciones }) => (
+            <Link key={nombre} href={secciones[0].href} aria-current={nombre === grupoActual?.nombre ? 'true' : undefined} className={enlace(nombre === grupoActual?.nombre, tono)}>
+              <Icono aria-hidden="true" className={`h-4 w-4 ${tono.texto}`} />
+              {nombre}
+            </Link>
+          ))}
+        </nav>
+        {grupoActual && grupoActual.secciones.length > 1 && (
+          <nav aria-label={grupoActual.nombre} className="mx-auto flex max-w-7xl gap-1 overflow-x-auto border-t border-line px-4 py-2 sm:px-6">
+            {grupoActual.secciones.map(({ href, nombre, icono: Icono, tono }) => (
+              <Link key={href} href={href} aria-current={ruta === href ? 'page' : undefined} className={enlace(ruta === href, tono)}>
+                <Icono aria-hidden="true" className="h-4 w-4" />
                 {nombre}
               </Link>
-            );
-          })}
-        </nav>
+            ))}
+          </nav>
+        )}
         {institucion?.es_demo && <p className="bg-accent/15 px-4 py-1 text-center text-xs text-fg">Colegio de demostración: todos los nombres y las notas son inventados.</p>}
       </header>
 

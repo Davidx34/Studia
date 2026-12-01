@@ -68,7 +68,7 @@ function Lista({ asignacion, periodo }: { asignacion: string; periodo: string })
       ) : (
         <ul className="space-y-2">
           {perdidas.map((e) => {
-            const final = efectiva(e.definitiva, e.recuperacion, aprobacion, datos.maxima);
+            const final = e.final !== undefined ? e.final : efectiva(e.definitiva, e.recuperacion, aprobacion, datos.maxima);
             return (
               <li key={`${e.id}.${e.recuperacion}.${e.nota}`} className="rounded-2xl border border-line bg-surface p-3">
                 <form
