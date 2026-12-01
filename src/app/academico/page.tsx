@@ -2,7 +2,7 @@
 
 // Inicio del control academico: como va el periodo y por donde empezar.
 import Link from 'next/link';
-import { BarChart3, ClipboardList } from 'lucide-react';
+import { BarChart3, CalendarCheck, ClipboardList } from 'lucide-react';
 import { categoria } from '@/lib/academico/colores';
 import { nombreGrupo } from '@/lib/academico/notas';
 import { porcentaje, total } from '@/lib/academico/reportes';
@@ -12,6 +12,7 @@ import { useResumen } from './useResumen';
 
 const ACCESOS = [
   { href: '/academico/planilla', titulo: 'Planilla', texto: 'Registrar y corregir las notas del periodo.', icono: ClipboardList, tono: 1 },
+  { href: '/academico/asistencia', titulo: 'Asistencia', texto: 'Tomar lista de cada clase en segundos.', icono: CalendarCheck, tono: 4 },
   { href: '/academico/reportes', titulo: 'Reportes', texto: 'Comparar grados y asignaturas, y exportar a Excel.', icono: BarChart3, tono: 3 },
 ] as const;
 
@@ -30,7 +31,7 @@ export default function InicioAcademico() {
     <>
       <h1 className="text-2xl font-bold">{periodo.nombre}: cómo va</h1>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         {ACCESOS.map(({ href, titulo, texto, icono: Icono, tono }) => {
           const t = categoria(tono);
           return (
