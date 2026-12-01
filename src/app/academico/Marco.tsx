@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, CalendarCheck, ClipboardList, Home, Megaphone } from 'lucide-react';
+import { BarChart3, CalendarCheck, ClipboardList, Eye, Home, Megaphone } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -29,6 +29,7 @@ const SECCIONES: { href: string; nombre: string; icono: typeof Home; tono: Retur
   { href: '/academico/planilla', nombre: 'Planilla', icono: ClipboardList, tono: categoria(1) },
   { href: '/academico/asistencia', nombre: 'Asistencia', icono: CalendarCheck, tono: categoria(4) },
   { href: '/academico/citaciones', nombre: 'Citaciones', icono: Megaphone, tono: categoria(2), roles: ['rector', 'coordinador', 'secretaria'] },
+  { href: '/academico/observador', nombre: 'Observador', icono: Eye, tono: categoria(5), roles: ['rector', 'coordinador', 'docente'] },
   { href: '/academico/reportes', nombre: 'Reportes', icono: BarChart3, tono: categoria(3) },
 ];
 
@@ -80,7 +81,7 @@ export function Marco({ children }: { children: React.ReactNode }) {
             Ir a aprendizaje
           </Link>
         </div>
-        <nav aria-label="Control académico" className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3 sm:px-6">
+        <nav aria-label="Control académico" className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3 sm:flex-wrap sm:px-6">
           {SECCIONES.filter((s) => !s.roles || s.roles.some((r) => institucion?.roles.includes(r))).map(({ href, nombre, icono: Icono, tono }) => {
             const aqui = ruta === href;
             return (
