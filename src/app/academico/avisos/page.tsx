@@ -34,6 +34,7 @@ export default function AvisosPage() {
       <div className="flex flex-wrap items-center gap-2">
         <p className="mr-auto font-semibold">{a.titulo}</p>
         {a.fecha_evento && <span className="rounded-lg bg-cat3/15 px-2 py-1 text-xs font-bold text-cat3">{fechaCorta(a.fecha_evento)}</span>}
+        {a.audiencia === 'familias' && <span className="rounded-lg bg-cat6/15 px-2 py-1 text-xs text-cat6">Para familias</span>}
         {a.audiencia === 'directivos' && <span className="rounded-lg bg-cat5/15 px-2 py-1 text-xs text-cat5">Solo directivos</span>}
         {datos.puede_publicar && (
           <button
@@ -89,6 +90,7 @@ export default function AvisosPage() {
               <select className={CAMPO} value={f.audiencia} onChange={(e) => setF({ ...f, audiencia: e.target.value })}>
                 <option value="todos">Todo el personal</option>
                 <option value="directivos">Solo directivos y secretaría</option>
+                <option value="familias">Familias (portal de acudientes)</option>
               </select>
             </label>
             <button type="submit" className="min-h-[44px] rounded-xl bg-primary px-5 text-sm font-bold text-on-primary">

@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { cambiarGrupo, mensajeDeError, retirarEstudiante } from '@/lib/academico/administracion';
 import { leerGrado } from '@/lib/academico/importar';
+import { cargarAccesoAcudientes, mensajeFamilia, vincularAcudiente } from '@/lib/academico/familia';
 import { cargarEstudiantes, cargarFicha, guardarFicha, tablaDeNotas, type Acudiente, type EstudianteLista, type Ficha } from '@/lib/academico/colegio';
 import { nombreGrupo } from '@/lib/academico/notas';
 import { useColegio } from '../Marco';
@@ -60,10 +61,16 @@ function FichaEstudiante({ id }: { id: string }) {
   const [editando, setEditando] = useState<Pick<Ficha, 'documento' | 'fecha_nacimiento' | 'acudientes'> | null>(null);
   const [curso, setCurso] = useState({ grado: '', grupo: '' });
   const [retirado, setRetirado] = useState(false);
+  const [acceso, setAcceso] = useState<Record<string, boolean>>({});
+  const [correos, setCorreos] = useState<Record<string, string>>({});
+  const gestionaAcceso = institucion.roles.some((r) => r === 'coordinador' || r === 'secretaria');
 
   useEffect(() => {
     cargarFicha(id).then(setFicha).catch(() => setAviso('No se pudo abrir la ficha.'));
   }, [id]);
+  useEffect(() => {
+    if (gestionaAcceso) cargarAccesoAcudientes(id).then(setAcceso).catch(() => setAcceso({}));
+  }, [id, gestionaAcceso]);
 
   if (!ficha) return <p role="status" className="text-fg-muted">{aviso || 'Abriendo la ficha…'}</p>;
   const { periodos, filas } = tablaDeNotas(ficha.notas);
@@ -147,6 +154,14 @@ function FichaEstudiante({ id }: { id: string }) {
                   <span className="block text-fg-muted">
                     {a.telefono} {a.correo && `· ${a.correo}`}
                   </span>
+                  {gestionaAcceso && a.id && (
+                    <span className="mt-1 flex flex-wrap items-center gap-2 print:hidden">
+                      <span className={`rounded-lg px-2 py-1 text-xs font-semibold ${acceso[a.id] ? 'bg-success/15 text-success' : 'bg-surface-2 text-fg-muted'}`}>{acceso[a.id] ? 'Con acceso al portal' : 'Sin acceso al portal'}</span>
+                      <input aria-label={`Correo de la cuenta de ${a.nombre}`} className="min-h-[44px] w-64 rounded-xl border border-line bg-surface-2 px-3 text-sm text-fg" placeholder="correo de su cuenta de Stud.ia" value={correos[a.id] ?? ''} onChange={(e) => setCorreos({ ...correos, [a.id as string]: e.target.value })} />
+                      <button type="button" className={BOTON} onClick={() => correos[a.id as string]?.includes('@') && void vincularAcudiente(a.id as string, correos[a.id as string]).then(() => { setAcceso({ ...acceso, [a.id as string]: true }); setCorreos({ ...correos, [a.id as string]: '' }); setAviso('Acceso dado.'); }).catch((er) => setAviso(mensajeFamilia(er)))}>Dar acceso</button>
+                      {acceso[a.id] && <button type="button" className={BOTON} onClick={() => void vincularAcudiente(a.id as string, '').then(() => { setAcceso({ ...acceso, [a.id as string]: false }); setAviso('Acceso quitado.'); }).catch((er) => setAviso(mensajeFamilia(er)))}>Quitar acceso</button>}
+                    </span>
+                  )}
                 </p>
               ))}
             </>
