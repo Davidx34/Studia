@@ -5,6 +5,7 @@ const config: Config = {
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/app/**/*.{js,ts,jsx,tsx,mdx}",
+    "./src/lib/academico/colores.ts",
   ],
   theme: {
     extend: {
@@ -27,6 +28,16 @@ const config: Config = {
         danger: "rgb(var(--c-danger) / <alpha-value>)",
         "on-danger": "rgb(var(--c-on-danger) / <alpha-value>)",
         ring: "rgb(var(--c-ring) / <alpha-value>)",
+        cat1: "rgb(var(--c-cat1) / <alpha-value>)",
+        cat2: "rgb(var(--c-cat2) / <alpha-value>)",
+        cat3: "rgb(var(--c-cat3) / <alpha-value>)",
+        cat4: "rgb(var(--c-cat4) / <alpha-value>)",
+        cat5: "rgb(var(--c-cat5) / <alpha-value>)",
+        cat6: "rgb(var(--c-cat6) / <alpha-value>)",
+        n1: "rgb(var(--c-n1) / <alpha-value>)",
+        n2: "rgb(var(--c-n2) / <alpha-value>)",
+        n3: "rgb(var(--c-n3) / <alpha-value>)",
+        n4: "rgb(var(--c-n4) / <alpha-value>)",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "-apple-system", "Segoe UI", "Roboto", "Arial", "sans-serif"],

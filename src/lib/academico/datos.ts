@@ -1,6 +1,7 @@
 // Llamadas a las funciones public.escolar_* (migracion 106). Las tablas no se leen directamente.
 import { createClient } from '@/lib/supabase/client';
 import type { Cambio, Respuesta } from './cola';
+import type { FilaResumen, Nivel } from './reportes';
 import type { Actividad, Componente } from './notas';
 
 export interface Asignacion {
@@ -66,3 +67,12 @@ export const guardarNotas = (asignacion: string, cambios: Cambio[]) => llamar<Re
 export const guardarActividad = (asignacion: string, periodo: string, componente: string, nombre: string, actividad?: string) =>
   llamar<string>('escolar_guardar_actividad', { p_asignacion: asignacion, p_periodo: periodo, p_componente: componente, p_nombre: nombre, p_actividad: actividad ?? null });
 export const anularActividad = (actividad: string) => llamar<void>('escolar_anular_actividad', { p_actividad: actividad });
+
+export interface Historial {
+  actual: { valor: number | null; en: string; quien: string | null } | null;
+  cambios: { anterior: number | null; nuevo: number | null; en: string; quien: string | null }[];
+}
+
+export const cargarNiveles = (institucion: string) => llamar<Nivel[]>('escolar_niveles', { p_institucion: institucion });
+export const cargarHistorial = (actividad: string, estudiante: string) => llamar<Historial>('escolar_historial', { p_actividad: actividad, p_estudiante: estudiante });
+export const cargarResumen = (institucion: string, periodo: string) => llamar<FilaResumen[]>('escolar_resumen', { p_institucion: institucion, p_periodo: periodo });
