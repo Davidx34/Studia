@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, HeartHandshake, Home, Megaphone, RotateCcw, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
+import { BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -66,6 +66,15 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
     secciones: [
       { href: '/academico/reportes', nombre: 'Comparativos', icono: BarChart3, tono: categoria(3) },
       { href: '/academico/consolidado', nombre: 'Consolidado', icono: Table2, tono: categoria(3), roles: ADMINISTRATIVOS },
+    ],
+  },
+  {
+    nombre: 'Comunicación',
+    icono: MessageSquare,
+    tono: categoria(3),
+    secciones: [
+      { href: '/academico/avisos', nombre: 'Avisos y agenda', icono: Megaphone, tono: categoria(3), roles: [...ADMINISTRATIVOS, 'docente', 'orientador'] },
+      { href: '/academico/pqr', nombre: 'PQR', icono: MessageSquare, tono: categoria(3), roles: [...ADMINISTRATIVOS, 'docente', 'orientador'] },
     ],
   },
   {
