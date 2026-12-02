@@ -4,7 +4,8 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Accessibility, BarChart3, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
+import { Accessibility, BarChart3, Layers, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
+import { CambiarRol } from '@/components/ui/CambiarRol';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -91,7 +92,11 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
       { href: '/academico/administracion', nombre: 'Administración', icono: UserCog, tono: categoria(5), roles: ['coordinador', 'secretaria'] },
     ],
   },
-  { nombre: 'Configuración', icono: Settings, tono: categoria(4), secciones: [{ href: '/academico/configuracion', nombre: 'Configuración', icono: Settings, tono: categoria(4), roles: ['rector', 'coordinador'] }] },
+  { nombre: 'Configuración', icono: Settings, tono: categoria(4), secciones: [
+      { href: '/academico/configuracion', nombre: 'Configuración', icono: Settings, tono: categoria(4), roles: ['rector', 'coordinador'] },
+      { href: '/academico/areas', nombre: 'Áreas', icono: Layers, tono: categoria(4), roles: ['rector', 'coordinador'] },
+    ],
+  },
 ];
 
 const enlace = (activo: boolean, tono: ReturnType<typeof categoria>) =>
@@ -145,6 +150,7 @@ export function Marco({ children }: { children: React.ReactNode }) {
             <p className="text-xs text-fg-muted">{institucion ? `Control académico · ${institucion.anio}` : 'Stud.ia'}</p>
           </div>
           <ThemeToggle />
+          <CambiarRol />
           <Link href="/teacher/dashboard" className="inline-flex min-h-[44px] items-center rounded-xl border border-line-strong px-4 text-sm font-medium hover:bg-surface-2">
             Ir a aprendizaje
           </Link>

@@ -60,7 +60,8 @@ export default function LoginPage() {
       localStorage.removeItem('studia_pending_join_code');
     }
 
-    router.push(profile?.role === 'teacher' ? '/teacher/dashboard' : '/dashboard');
+    // /inicio lleva directo si la cuenta tiene un solo rol y deja elegir si tiene varios.
+    router.push('/inicio');
     router.refresh();
   };
 
