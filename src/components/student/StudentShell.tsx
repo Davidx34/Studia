@@ -2,18 +2,22 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Map as MapIcon, Trophy } from 'lucide-react';
+import { Home, Map as MapIcon, School, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { LogoutButton } from '@/components/LogoutButton';
 import { SoundToggle } from '@/components/SoundToggle';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { cn } from '@/components/ui/cn';
 import { isThemedStudentRoute } from '@/lib/design/themedRoutes';
+import { cargarMisRoles } from '@/lib/academico/roles';
 
 const NAV = [
   { href: '/dashboard', label: 'Inicio', icon: Home },
   { href: '/map', label: 'Mapa', icon: MapIcon },
   { href: '/achievements', label: 'Logros', icon: Trophy },
 ] as const;
+// Solo para quien tiene ficha de estudiante en un colegio: sus notas, horario y avisos (control academico).
+const COLEGIO = { href: '/estudiante', label: 'Mi colegio', icon: School } as const;
 
 export interface ShellUser {
   email?: string | null;
@@ -27,6 +31,13 @@ export function StudentShell({ user, children, pathname: pathnameProp }: { user:
   const fromRouter = usePathname();
   const pathname = pathnameProp ?? fromRouter ?? '';
   const themed = isThemedStudentRoute(pathname);
+  const [enColegio, setEnColegio] = useState(false);
+  useEffect(() => {
+    cargarMisRoles()
+      .then((m) => setEnColegio(m.roles.some((r) => r.rol === 'estudiante')))
+      .catch(() => setEnColegio(false));
+  }, []);
+  const destinos = enColegio ? [...NAV, COLEGIO] : NAV;
 
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + '/');
 
@@ -58,7 +69,7 @@ export function StudentShell({ user, children, pathname: pathnameProp }: { user:
           </Link>
 
           <nav aria-label="Principal" className="hidden md:flex items-center gap-1">
-            {NAV.map(({ href, label, icon: Icon }) => (
+            {destinos.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
@@ -99,8 +110,8 @@ export function StudentShell({ user, children, pathname: pathnameProp }: { user:
           themed ? 'bg-surface/95 border-line' : 'bg-black/60 border-white/10'
         )}
       >
-        <ul className="mx-auto grid max-w-md grid-cols-3">
-          {NAV.map(({ href, label, icon: Icon }) => (
+        <ul className={cn('mx-auto grid max-w-md', enColegio ? 'grid-cols-4' : 'grid-cols-3')}>
+          {destinos.map(({ href, label, icon: Icon }) => (
             <li key={href}>
               <Link
                 href={href}
