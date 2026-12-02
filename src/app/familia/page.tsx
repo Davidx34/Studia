@@ -9,13 +9,15 @@ import { categoria, NIVELES } from '@/lib/academico/colores';
 import { fechaCorta, hoyColombia } from '@/lib/academico/asistencia';
 import { NOMBRE_ESTADO_PQR, NOMBRE_TIPO, textoPlazo, type TipoPqr } from '@/lib/academico/comunicacion';
 import {
-  cargarHijo, cargarHijos, cargarMisPqr, mensajeFamilia, NOMBRE_ESTADO_CITA, NOMBRE_ESTADO_NOVEDAD, porcentajeAsistencia, presentarPqr,
+  cargarHijo, cargarHijos, cargarMisPqr, mensajeFamilia, NOMBRE_ESTADO_NOVEDAD, porcentajeAsistencia, presentarPqr,
   type DetalleHijo, type Hijo, type PqrFamilia,
 } from '@/lib/academico/familia';
 
+import { Gestiones } from './Gestiones';
+
 const CAMPO = 'min-h-[44px] w-full rounded-xl border border-line bg-surface-2 px-3 text-base text-fg';
 const CAJA = 'space-y-3 rounded-2xl border border-line bg-surface p-4';
-const SECCIONES = ['Notas', 'Asistencia', 'Citaciones y avisos', 'Solicitudes'] as const;
+const SECCIONES = ['Notas', 'Asistencia', 'Gestiones', 'Avisos', 'Solicitudes'] as const;
 type Seccion = (typeof SECCIONES)[number];
 
 export default function FamiliaPage() {
@@ -123,6 +125,7 @@ function Detalle({ hijo, seccion }: { hijo: Hijo; seccion: Seccion }) {
   }, [hijo.id]);
 
   if (seccion === 'Solicitudes') return <Solicitudes hijo={hijo} />;
+  if (seccion === 'Gestiones') return <Gestiones estudiante={hijo.id} />;
   if (fallo) return <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-4">No se pudo cargar la información. Intenta de nuevo.</p>;
   if (!d) return <p role="status" className="text-fg-muted">Cargando…</p>;
 
@@ -197,24 +200,6 @@ function Detalle({ hijo, seccion }: { hijo: Hijo; seccion: Seccion }) {
   const hoy = hoyColombia();
   return (
     <div className="space-y-4">
-      <section className={CAJA}>
-        <h2 className="font-bold text-cat4">Citaciones</h2>
-        {d.citaciones.length === 0 ? (
-          <p className="text-sm text-fg-muted">No hay citaciones.</p>
-        ) : (
-          <ul className="divide-y divide-line text-sm">
-            {d.citaciones.map((c, i) => (
-              <li key={i} className="py-2">
-                <p className="font-semibold">{c.motivo}</p>
-                <p className="text-fg-muted">
-                  {NOMBRE_ESTADO_CITA[c.estado]}
-                  {c.fecha_cita && ` · ${new Date(c.fecha_cita).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' })}`}
-                </p>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
       <section className={CAJA}>
         <h2 className="font-bold text-cat5">Avisos del colegio</h2>
         {d.avisos.length === 0 ? (
