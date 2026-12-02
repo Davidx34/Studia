@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { fechaCorta, hoyColombia } from '@/lib/academico/asistencia';
 import { categoria, tonoNivel } from '@/lib/academico/colores';
 import { NOMBRE_ESTADO_CITA, porcentajeAsistencia } from '@/lib/academico/familia';
+import { misComunicados, type ComunicadoEstudiante } from '@/lib/academico/permisos';
 import { cargarMiResumen, cuadroHorario, DIAS, indiceNivel, materiasEnRiesgo, periodoActual, promedioPeriodo, tendencia, type Resumen } from '@/lib/academico/estudiante';
 
 const CAJA = 'space-y-3 rounded-2xl border border-line bg-surface p-4';
@@ -231,6 +232,10 @@ function HorarioTab({ r }: { r: Resumen }) {
 
 function ColegioTab({ r }: { r: Resumen }) {
   const hoy = hoyColombia();
+  const [comunicados, setComunicados] = useState<ComunicadoEstudiante[]>([]);
+  useEffect(() => {
+    misComunicados().then(setComunicados).catch(() => setComunicados([]));
+  }, []);
   return (
     <div className="space-y-4">
       <section className={CAJA}>
@@ -244,6 +249,20 @@ function ColegioTab({ r }: { r: Resumen }) {
           ))}
         </ul>
       </section>
+      {comunicados.length > 0 && (
+        <section className={CAJA}>
+          <h2 className="font-bold text-cat1">Comunicados de mis docentes</h2>
+          <ul className="space-y-3">
+            {comunicados.map((c, i) => (
+              <li key={i} className="rounded-xl border border-line p-3">
+                <p className="font-semibold">{c.titulo}</p>
+                <p className="text-xs text-fg-muted">{c.asignatura} · {fechaCorta(c.en.slice(0, 10))}</p>
+                {c.cuerpo && <p className="mt-1 whitespace-pre-line text-sm">{c.cuerpo}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className={CAJA}>
         <h2 className="font-bold text-cat5">Avisos del colegio</h2>
         {r.avisos.length === 0 ? (
