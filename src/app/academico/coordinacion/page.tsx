@@ -115,7 +115,9 @@ export default function CoordinacionPage() {
 
           <section className={`${CAJA} overflow-x-auto`}>
             <h2 className="font-bold text-cat5">Estudiantes en riesgo ({d.riesgo.length})</h2>
-            <p className="text-xs text-fg-muted">Dos o más materias del alcance por debajo de la nota de aprobación en este periodo.</p>
+            <p className="text-xs text-fg-muted">
+              {d.minimo === 1 ? 'La materia de tu alcance' : 'Dos o más materias del alcance'} por debajo de la nota de aprobación en este periodo.{d.riesgo.length === 100 && ' Se muestran los 100 con más dificultad.'}
+            </p>
             {d.riesgo.length > 0 && (
               <table className="w-full text-sm">
                 <thead>
