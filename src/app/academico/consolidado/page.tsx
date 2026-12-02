@@ -119,6 +119,11 @@ export default function ConsolidadoPage() {
           <p className="text-sm text-fg-muted">
             {filas.length} estudiantes · {sobrePromocion} con al menos una asignatura perdida (menos de {institucion.nota_aprobacion})
           </p>
+          {actual.valor.parcial && (
+            <p role="note" className="rounded-xl border border-cat3 bg-cat3/15 p-3 text-sm">
+              Solo ves las materias de tus áreas. El promedio, el puesto y las perdidas se calculan únicamente sobre ellas: no indican el puesto general ni si el estudiante aprueba el año.
+            </p>
+          )}
           {mostradas.length === 0 ? (
             <p className="rounded-xl border border-line bg-surface p-6 text-center">{vista === 'reprobacion' ? 'Nadie va reprobando.' : 'Todavía no hay notas.'}</p>
           ) : (

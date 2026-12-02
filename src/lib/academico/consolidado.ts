@@ -13,6 +13,8 @@ export interface EstudianteConsolidado {
 export interface Consolidado {
   asignaturas: string[];
   estudiantes: EstudianteConsolidado[];
+  /** true si solo se ven algunas materias (coordinador con areas): promedio, puesto y perdidas son solo de esas. */
+  parcial?: boolean;
 }
 
 export interface Fila extends EstudianteConsolidado {

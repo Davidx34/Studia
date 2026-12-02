@@ -27,6 +27,8 @@ export interface CursoSeguimiento {
 
 export interface Seguimiento {
   alcance: string[];
+  /** Materias perdidas desde las que un estudiante cuenta como en riesgo (1 si el alcance es una sola materia). */
+  minimo?: number;
   cursos: CursoSeguimiento[];
   riesgo: { id: string; nombre: string; grupo: string | null; reprobadas: number; promedio: number; faltas: number; observaciones: number }[];
 }
