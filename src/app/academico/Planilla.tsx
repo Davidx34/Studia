@@ -9,6 +9,7 @@ import { categoria, tonoNivel } from '@/lib/academico/colores';
 import { anularActividad, cargarHistorial, guardarActividad, type Historial, type Institucion } from '@/lib/academico/datos';
 import { indiceNivel, type Nivel } from '@/lib/academico/reportes';
 import { definitiva, leerNota, leerPegado, type Actividad } from '@/lib/academico/notas';
+import { cargarAjustesCurso, resumenAjustes, type AjustesCurso } from '@/lib/academico/inclusion';
 import { Leyenda } from './Graficas';
 import { useNotas } from './useNotas';
 
@@ -34,6 +35,11 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
   const [elegida, setElegida] = useState<string | null>(null);
   const [nueva, setNueva] = useState(false);
   const [enMovil, setEnMovil] = useState('');
+  const [ajustes, setAjustes] = useState<AjustesCurso>({});
+  // Recordatorio para quien evalua; si falla, la planilla funciona igual.
+  useEffect(() => {
+    cargarAjustesCurso(asignacion).then(setAjustes).catch(() => setAjustes({}));
+  }, [asignacion]);
   const [casilla, setCasilla] = useState<{ actividad: string; estudiante: string } | null>(null);
   const [historial, setHistorial] = useState<{ titulo: string; datos: Historial } | null>(null);
   const [recuperadas, setRecuperadas] = useState<Recuperaciones | null>(null);
@@ -308,6 +314,11 @@ export function Planilla({ usuario, institucion, niveles, asignacion, periodo }:
                     <th scope="row" className="sticky left-0 z-10 border-b border-r border-line bg-surface px-3 text-left font-normal text-fg">
                       <span className="mr-2 text-xs text-fg-muted">{fila + 1}</span>
                       {e.nombre}
+                      {ajustes[e.id] && (
+                        <span title={resumenAjustes(ajustes[e.id])} aria-label={`Ajustes de inclusión: ${resumenAjustes(ajustes[e.id])}`} className="ml-2 rounded-lg bg-cat3/15 px-1.5 py-0.5 text-xs font-semibold text-cat3">
+                          Ajustes
+                        </span>
+                      )}
                     </th>
                     {grupos.map((g) => (
                       <Fragment key={g.componente.id}>
