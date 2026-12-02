@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
+import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarMisRoles, destinoPorPerfil, destinoUnico, opcionesIngreso, type MisRoles } from '@/lib/academico/roles';
@@ -44,6 +45,7 @@ export default function InicioPage() {
         <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-on-primary">S</span>
         <p className="mr-auto text-lg font-bold">Stud.ia</p>
         <ThemeToggle />
+        <LogoutButton />
       </header>
       <main className="mx-auto max-w-2xl space-y-4 p-4">
         {!roles && <p role="status" className="text-fg-muted">{mensaje || 'Entrando…'}</p>}

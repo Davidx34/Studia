@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Accessibility, Award, Gauge, BarChart3, Contact, Inbox, Radar, Route, DoorOpen, Send, Layers, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { CambiarRol } from '@/components/ui/CambiarRol';
+import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
@@ -159,6 +160,7 @@ export function Marco({ children }: { children: React.ReactNode }) {
           </div>
           <ThemeToggle />
           <CambiarRol />
+          <LogoutButton />
           <Link href="/teacher/dashboard" className="inline-flex min-h-[44px] items-center rounded-xl border border-line-strong px-4 text-sm font-medium hover:bg-surface-2">
             Ir a aprendizaje
           </Link>
