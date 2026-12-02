@@ -9,6 +9,7 @@ import { ToastContainer } from '@/components/notifications/ToastContainer';
 import { useNotificationBridge } from '@/hooks/useNotificationBridge';
 import { evaluateAchievements } from '@/lib/achievements/evaluate';
 import { loadSceneClips } from '@/lib/tonito/sceneClips';
+import { cargarMisRoles, esSoloAcudiente } from '@/lib/academico/roles';
 
 export default function StudentLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -34,6 +35,16 @@ export default function StudentLayout({ children }: { children: React.ReactNode 
       if (profile?.role !== 'student') {
         router.push('/dashboard');
         return;
+      }
+
+      // Quien solo es acudiente no usa la plataforma de estudiante: su lugar es el portal de familias.
+      try {
+        if (esSoloAcudiente(await cargarMisRoles())) {
+          router.replace('/familia');
+          return;
+        }
+      } catch {
+        // Si no se puede consultar, se deja entrar como siempre.
       }
 
       setUser(profile);
