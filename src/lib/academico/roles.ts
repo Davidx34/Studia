@@ -11,7 +11,7 @@ export interface MisRoles {
 }
 
 export interface Opcion {
-  clave: 'academico' | 'familia' | 'aprendizaje_docente' | 'aprendizaje_estudiante';
+  clave: 'academico' | 'familia' | 'estudiante_academico' | 'aprendizaje_docente' | 'aprendizaje_estudiante';
   titulo: string;
   detalle: string;
   href: string;
@@ -35,7 +35,7 @@ export function esSoloAcudiente(m: MisRoles): boolean {
   return tiene('acudiente') && !tiene('estudiante') && !PERSONAL.some(tiene) && m.perfil !== 'teacher';
 }
 
-/** Las entradas disponibles, en orden fijo: control academico, familias, aprendizaje de docente, aprendizaje de estudiante. */
+/** Las entradas disponibles, en orden fijo: control academico, familias, mi colegio (estudiante), aprendizaje de docente, aprendizaje de estudiante. */
 export function opcionesIngreso(m: MisRoles): Opcion[] {
   const out: Opcion[] = [];
   const personal = m.roles.filter((r) => PERSONAL.includes(r.rol));
@@ -51,6 +51,9 @@ export function opcionesIngreso(m: MisRoles): Opcion[] {
   const acudiente = m.roles.filter((r) => r.rol === 'acudiente');
   if (acudiente.length > 0) {
     out.push({ clave: 'familia', titulo: 'Portal de familias', detalle: `Acudiente en ${Array.from(new Set(acudiente.map((r) => r.colegio))).join(', ')}`, href: '/familia' });
+  }
+  if (m.roles.some((r) => r.rol === 'estudiante')) {
+    out.push({ clave: 'estudiante_academico', titulo: 'Mi colegio', detalle: 'Mis notas, mi desempeño, mi horario y los avisos', href: '/estudiante' });
   }
   if (m.perfil === 'teacher') {
     out.push({ clave: 'aprendizaje_docente', titulo: 'Aprendizaje · docente', detalle: 'Tus clases, contenidos y estudiantes en Stud.ia', href: '/teacher/dashboard' });

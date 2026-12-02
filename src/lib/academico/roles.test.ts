@@ -29,7 +29,10 @@ describe('opcionesIngreso', () => {
   it('un acudiente que ademas es estudiante conserva la plataforma de estudiante', () => {
     const e = m('student', 'acudiente', 'estudiante');
     expect(esSoloAcudiente(e)).toBe(false);
-    expect(opcionesIngreso(e).map((o) => o.clave)).toEqual(['familia', 'aprendizaje_estudiante']);
+    expect(opcionesIngreso(e).map((o) => o.clave)).toEqual(['familia', 'estudiante_academico', 'aprendizaje_estudiante']);
+  });
+  it('un estudiante con ficha del colegio elige entre su portal del colegio y el aprendizaje', () => {
+    expect(opcionesIngreso(m('student', 'estudiante')).map((o) => o.href)).toEqual(['/estudiante', '/dashboard']);
   });
   it('sin perfil ni roles no hay entradas', () => {
     expect(opcionesIngreso({ perfil: null, nombre: null, roles: [] })).toEqual([]);
