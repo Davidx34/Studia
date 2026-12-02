@@ -13,11 +13,12 @@ import {
   type DetalleHijo, type Hijo, type PqrFamilia,
 } from '@/lib/academico/familia';
 
+import { AprendizajeFamilia, ColegioFamilia, Parciales, useDetalleFamilia } from './Completo';
 import { Gestiones } from './Gestiones';
 
 const CAMPO = 'min-h-[44px] w-full rounded-xl border border-line bg-surface-2 px-3 text-base text-fg';
 const CAJA = 'space-y-3 rounded-2xl border border-line bg-surface p-4';
-const SECCIONES = ['Notas', 'Asistencia', 'Gestiones', 'Avisos', 'Solicitudes'] as const;
+const SECCIONES = ['Notas', 'Aprendizaje', 'Asistencia', 'Gestiones', 'Avisos', 'Colegio', 'Solicitudes'] as const;
 type Seccion = (typeof SECCIONES)[number];
 
 export default function FamiliaPage() {
@@ -96,7 +97,7 @@ export default function FamiliaPage() {
                 </label>
               )}
             </section>
-            <nav aria-label="Secciones" className="flex gap-2 overflow-x-auto pb-1">
+            <nav aria-label="Secciones" className="flex flex-wrap gap-2">
               {SECCIONES.map((s, i) => (
                 <button
                   key={s}
@@ -118,6 +119,7 @@ export default function FamiliaPage() {
 }
 
 function Detalle({ hijo, seccion }: { hijo: Hijo; seccion: Seccion }) {
+  const completo = useDetalleFamilia(hijo.id);
   const [d, setD] = useState<DetalleHijo | null>(null);
   const [fallo, setFallo] = useState(false);
   useEffect(() => {
@@ -126,14 +128,19 @@ function Detalle({ hijo, seccion }: { hijo: Hijo; seccion: Seccion }) {
 
   if (seccion === 'Solicitudes') return <Solicitudes hijo={hijo} />;
   if (seccion === 'Gestiones') return <Gestiones estudiante={hijo.id} />;
+  if (seccion === 'Aprendizaje' || seccion === 'Colegio') {
+    if (completo.fallo) return <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-4">No se pudo cargar la información. Intenta de nuevo.</p>;
+    if (!completo.datos) return <p role="status" className="text-fg-muted">Cargando…</p>;
+    return seccion === 'Aprendizaje' ? <AprendizajeFamilia d={completo.datos} /> : <ColegioFamilia d={completo.datos} />;
+  }
   if (fallo) return <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-4">No se pudo cargar la información. Intenta de nuevo.</p>;
   if (!d) return <p role="status" className="text-fg-muted">Cargando…</p>;
 
   if (seccion === 'Notas') {
-    return d.periodos.length === 0 ? (
-      <p className={`${CAJA} text-sm text-fg-muted`}>Todavía no hay periodos cerrados. Las notas se publican cuando el colegio cierra cada periodo.</p>
-    ) : (
+    return (
       <div className="space-y-4">
+        {completo.datos && <Parciales d={completo.datos} />}
+        {d.periodos.length === 0 && <p className={`${CAJA} text-sm text-fg-muted`}>Todavía no hay periodos cerrados.</p>}
         {d.periodos.map((p) => (
           <section key={p.numero} className={CAJA}>
             <h2 className="font-bold text-cat1">{p.nombre}</h2>
@@ -151,7 +158,7 @@ function Detalle({ hijo, seccion }: { hijo: Hijo; seccion: Seccion }) {
             </ul>
           </section>
         ))}
-        <p className="text-xs text-fg-muted">Son las notas definitivas del periodo ya cerrado. Si algo no te parece correcto, preséntalo en «Solicitudes».</p>
+        <p className="text-xs text-fg-muted">Las definitivas de periodos cerrados no cambian. Si algo no te parece correcto, preséntalo en «Solicitudes».</p>
       </div>
     );
   }

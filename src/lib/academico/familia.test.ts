@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { mensajeFamilia, porcentajeAsistencia } from './familia';
+import { avanceClase, mensajeFamilia, porcentajeAsistencia } from './familia';
+
+describe('avanceClase', () => {
+  it('cuenta completados y promedia solo lo intentado', () => {
+    expect(avanceClase([{ titulo: 'a', puntaje: 100, completado: true }, { titulo: 'b', puntaje: 51, completado: false }, { titulo: 'c', puntaje: null, completado: false }])).toEqual({ total: 3, completados: 1, promedio: 76 });
+    expect(avanceClase([{ titulo: 'c', puntaje: null, completado: false }]).promedio).toBeNull();
+  });
+});
 
 describe('porcentajeAsistencia', () => {
   it('cuenta el retardo como asistencia y redondea', () => {

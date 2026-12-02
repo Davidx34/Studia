@@ -39,6 +39,26 @@ export interface PqrFamilia {
   respuestas: { texto: string; en: string }[];
 }
 
+export interface ModuloHijo {
+  titulo: string;
+  puntaje: number | null;
+  completado: boolean;
+}
+
+export interface DetalleFamilia {
+  en_curso: { numero: number; nombre: string; materias: { asignatura: string; valor: number; aprobada: boolean; actividades: { nombre: string; componente: string | null; valor: number | null }[] }[] }[];
+  docentes: { asignatura: string; docente: string | null }[];
+  horario: { dia: number; hora: number; asignatura: string }[];
+  cuenta_vinculada: boolean;
+  clases: { nombre: string; asignatura: string | null; docente: string | null; ultima: string | null; modulos: ModuloHijo[] }[];
+}
+
+/** Cuantos temas completo y el puntaje medio de los que intento (null si ninguno). */
+export function avanceClase(modulos: readonly ModuloHijo[]): { total: number; completados: number; promedio: number | null } {
+  const p = modulos.map((m) => m.puntaje).filter((x): x is number => x !== null);
+  return { total: modulos.length, completados: modulos.filter((m) => m.completado).length, promedio: p.length ? Math.round(p.reduce((a, b) => a + b, 0) / p.length) : null };
+}
+
 export const NOMBRE_ESTADO_NOVEDAD = { falto: 'Faltó', retardo: 'Llegó tarde', evasion: 'Evasión' } as const;
 export const NOMBRE_ESTADO_CITA = { pendiente: 'Pendiente', atendida: 'Atendida', no_asistio: 'No asistió' } as const;
 
@@ -67,6 +87,7 @@ async function llamar<T>(nombre: string, args: Record<string, unknown> = {}): Pr
 
 export const cargarHijos = () => llamar<Hijo[]>('escolar_familia');
 export const cargarHijo = (id: string) => llamar<DetalleHijo>('escolar_familia_estudiante', { p_estudiante: id });
+export const cargarDetalleFamilia = (id: string) => llamar<DetalleFamilia>('escolar_familia_detalle', { p_estudiante: id });
 export const cargarMisPqr = () => llamar<PqrFamilia[]>('escolar_familia_pqr_lista');
 export const presentarPqr = (estudiante: string, tipo: TipoPqr, asunto: string, detalle: string) =>
   llamar<string>('escolar_familia_pqr_crear', { p_estudiante: estudiante, p_tipo: tipo, p_asunto: asunto, p_detalle: detalle });
