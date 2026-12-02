@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Accessibility, Award, BarChart3, Contact, Inbox, Radar, Route, DoorOpen, Send, Layers, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
+import { Accessibility, Award, Gauge, BarChart3, Contact, Inbox, Radar, Route, DoorOpen, Send, Layers, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { CambiarRol } from '@/components/ui/CambiarRol';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
@@ -68,6 +68,7 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
     tono: categoria(3),
     secciones: [
       { href: '/academico/reportes', nombre: 'Comparativos', icono: BarChart3, tono: categoria(3) },
+      { href: '/academico/tablero', nombre: 'Estado del colegio', icono: Gauge, tono: categoria(0), roles: ['rector', 'coordinador'] },
       { href: '/academico/coordinacion', nombre: 'Seguimiento', icono: Radar, tono: categoria(1), roles: ['rector', 'coordinador'] },
       { href: '/academico/trazabilidad', nombre: 'Trazabilidad', icono: Route, tono: categoria(2), roles: ['rector', 'coordinador', 'docente'] },
       { href: '/academico/panorama', nombre: 'Aprendizaje por grado', icono: GraduationCap, tono: categoria(3), roles: ADMINISTRATIVOS },
