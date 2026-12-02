@@ -4,7 +4,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Accessibility, BarChart3, Radar, Route, DoorOpen, Send, Layers, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
+import { Accessibility, Award, BarChart3, Contact, Inbox, Radar, Route, DoorOpen, Send, Layers, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, School, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { CambiarRol } from '@/components/ui/CambiarRol';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
@@ -93,6 +93,9 @@ const GRUPOS: { nombre: string; icono: typeof Home; tono: ReturnType<typeof cate
       { href: '/academico/estudiantes', nombre: 'Estudiantes', icono: UserRound, tono: categoria(5), roles: [...ADMINISTRATIVOS, 'docente'] },
       { href: '/academico/carga', nombre: 'Carga académica', icono: Users, tono: categoria(5), roles: [...ADMINISTRATIVOS, 'docente'] },
       { href: '/academico/horarios', nombre: 'Horarios', icono: CalendarDays, tono: categoria(5), roles: [...ADMINISTRATIVOS, 'docente'] },
+      { href: '/academico/secretaria', nombre: 'Pendientes', icono: Inbox, tono: categoria(5), roles: ADMINISTRATIVOS },
+      { href: '/academico/certificados', nombre: 'Certificados', icono: Award, tono: categoria(5), roles: ADMINISTRATIVOS },
+      { href: '/academico/directorio', nombre: 'Directorio', icono: Contact, tono: categoria(5), roles: [...ADMINISTRATIVOS, 'docente', 'orientador'] },
       { href: '/academico/administracion', nombre: 'Administración', icono: UserCog, tono: categoria(5), roles: ['coordinador', 'secretaria'] },
     ],
   },
