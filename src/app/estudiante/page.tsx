@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CambiarRol } from '@/components/ui/CambiarRol';
+import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { fechaCorta, hoyColombia } from '@/lib/academico/asistencia';
 import { categoria, tonoNivel } from '@/lib/academico/colores';
@@ -44,6 +45,7 @@ export default function EstudiantePage() {
           </div>
           <ThemeToggle />
           <CambiarRol />
+          <LogoutButton />
           <Link href="/dashboard" className="inline-flex min-h-[44px] items-center rounded-xl border border-line-strong px-4 text-sm font-medium hover:bg-surface-2">
             Ir a aprendizaje
           </Link>

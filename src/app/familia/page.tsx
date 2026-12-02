@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CambiarRol } from '@/components/ui/CambiarRol';
+import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria, NIVELES } from '@/lib/academico/colores';
 import { fechaCorta, hoyColombia } from '@/lib/academico/asistencia';
@@ -60,6 +61,7 @@ export default function FamiliaPage() {
           </div>
           <CambiarRol />
           <ThemeToggle />
+          <LogoutButton />
         </div>
       </header>
 
