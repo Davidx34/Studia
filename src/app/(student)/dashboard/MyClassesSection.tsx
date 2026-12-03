@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { GraduationCap, ChevronRight, BookOpen } from 'lucide-react';
 import { Card, Badge } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/ProgressBar';
+import JoinClassForm from './JoinClassForm';
 
 export interface MyClassCard {
   classroomId: string;
@@ -26,7 +27,8 @@ export default function MyClassesSection({ classes }: { classes: MyClassCard[] }
           <BookOpen className="w-5 h-5 text-fg-muted" aria-hidden="true" />
           <h2 className="text-base font-semibold text-fg">Mis clases</h2>
         </header>
-        <p className="text-sm text-fg-muted">Tu profesor te invitará a tus clases. Cuando lo haga, las verás acá.</p>
+        <p className="text-sm text-fg-muted mb-3">Cuando tu profesor te invite, verás tus clases acá. Si te dio un código, úsalo.</p>
+        <JoinClassForm />
       </Card>
     );
   }
@@ -82,6 +84,10 @@ export default function MyClassesSection({ classes }: { classes: MyClassCard[] }
           );
         })}
       </ul>
+
+      <div className="mt-3">
+        <JoinClassForm />
+      </div>
     </section>
   );
 }
