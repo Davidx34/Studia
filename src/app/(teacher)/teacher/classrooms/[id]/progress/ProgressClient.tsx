@@ -28,6 +28,8 @@ import type { ConceptGapData, ConceptMetric, StudentMetric, ConceptSeverity, Stu
 import { downloadClassroomReportXlsx } from '@/lib/export/classroomReport';
 import type { ClassMasteryResult } from '@/lib/actions/class-mastery';
 import { ClassMasteryView } from '@/components/teacher/ClassMasteryView';
+import { ClassGradesView } from '@/components/teacher/ClassGradesView';
+import type { ClassGrades } from '@/lib/blueprint/classGrades';
 import {
   createRemediationPlan,
   getActiveRemediationPlans,
@@ -49,10 +51,11 @@ const FILTER_LABELS: Record<FilterKey, string> = {
   at_risk: 'En riesgo',
 };
 
-type ProgressTab = 'resumen' | 'dominio' | 'brecha' | 'estudiantes' | 'matriz';
+type ProgressTab = 'resumen' | 'notas' | 'dominio' | 'brecha' | 'estudiantes' | 'matriz';
 
 const TAB_LABELS: Record<ProgressTab, string> = {
   resumen: 'Resumen',
+  notas: 'Notas del curso',
   dominio: 'Dominio',
   brecha: 'Brecha de Conocimiento',
   estudiantes: 'Por Estudiante',
@@ -64,12 +67,15 @@ export default function ProgressClient({
   conceptGap,
   mastery,
   masteryError = null,
+  grades,
 }: {
   data: ClassroomProgressData;
   conceptGap: ConceptGapData | null;
   // Dominio por modulo y objetivo (null si no se pudo calcular; ver masteryError).
   mastery: ClassMasteryResult | null;
   masteryError?: string | null;
+  // Notas del recorrido (modulos y evaluaciones) por estudiante.
+  grades: ClassGrades;
 }) {
   const [tab, setTab] = useState<ProgressTab>('resumen');
   const [search, setSearch] = useState('');
@@ -261,6 +267,7 @@ export default function ProgressClient({
         </>
       )}
 
+      {tab === 'notas' && <ClassGradesView grades={grades} names={Object.fromEntries(data.students.map((s) => [s.studentId, s.fullName || s.email || 'Estudiante']))} />}
       {tab === 'dominio' && <ClassMasteryView mastery={mastery?.mastery ?? null} classroomId={data.classroom.id} truncated={mastery?.truncated ?? false} error={masteryError} />}
       {tab === 'brecha' && <ConceptBreach conceptGap={conceptGap} />}
       {tab === 'estudiantes' && (

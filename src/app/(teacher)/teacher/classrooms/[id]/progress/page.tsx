@@ -4,6 +4,7 @@ import { getClassroomProgress } from '@/lib/actions/classroom-progress';
 import { getConceptGapData } from '@/lib/actions/concept-metrics';
 import { getClassMastery } from '@/lib/actions/class-mastery';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { getClassGrades } from '@/lib/actions/class-grades';
 import ProgressClient from './ProgressClient';
 
 export default async function ProgressPage({ params }: { params: { id: string } }) {
@@ -30,8 +31,11 @@ export default async function ProgressPage({ params }: { params: { id: string } 
   // Dominio por modulo y objetivo: si falla, solo esa pestana muestra el error; el resto de la pagina sigue.
   const masteryResult = await getClassMastery(params.id);
 
+  const grades = await getClassGrades(params.id);
+
   return (
     <ProgressClient
+      grades={grades}
       data={result.data}
       conceptGap={conceptResult.ok ? conceptResult.data ?? null : null}
       mastery={masteryResult.ok ? masteryResult.data ?? null : null}
