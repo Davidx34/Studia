@@ -45,6 +45,15 @@ export const QUOTA_POLICIES = {
       { seconds: 3600, limit: 60 },
     ],
   },
+  // Leer la guia o el examen final del curso: hasta 12 llamadas a la IA por documento.
+  courseSource: {
+    bucket: 'course.source',
+    rules: [
+      { seconds: 60, limit: 3 },
+      { seconds: 3600, limit: 12 },
+      { seconds: 86400, limit: 30 },
+    ],
+  },
   examGenerate: {
     bucket: 'exam.gen',
     rules: [
