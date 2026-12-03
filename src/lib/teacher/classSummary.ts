@@ -10,6 +10,7 @@ export interface ClassCounts {
   questionsApproved: number;
   questionsPending: number; // esperan decision del profesor
   students: number;
+  sourcesConfirmed?: number; // guia y examen final confirmados (0 a 2); sin dato no se pide
   modulesShort?: number; // modulos visibles sin las preguntas aprobadas necesarias para dominarlos
 }
 
@@ -75,6 +76,10 @@ export function stageSummaries(c: ClassCounts): StageSummary[] {
 
 /** Lo primero que le falta a la clase, en el orden del recorrido. */
 export function nextStep(c: ClassCounts): NextStep {
+  // El curso se diseña desde el final; una clase que ya tiene modulos no se devuelve al principio.
+  if (c.modules === 0 && c.sourcesConfirmed !== undefined && c.sourcesConfirmed < 2) {
+    return { slug: 'partida', action: 'Entrega la guía y el examen final', reason: 'El curso se diseña desde el final: de esos dos documentos salen los objetivos y el orden de las clases.' };
+  }
   if (c.materialsReady === 0) return { slug: 'materials', action: 'Sube tus materiales', reason: 'La IA crea los objetivos y las preguntas a partir de lo que subas.' };
   if (c.modules === 0) {
     return c.objectives === 0

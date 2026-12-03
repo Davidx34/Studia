@@ -51,7 +51,12 @@ export default async function ClassSummaryPage({ params }: { params: { id: strin
     );
   }
 
+  // Aparte: si esta lectura falla, el resumen sigue; solo no se sugiere el punto de partida.
+  const db: any = supabase;
+  const sources = await db.from('course_sources').select('id', head).eq('classroom_id', params.id).not('confirmed_at', 'is', null);
+
   const counts: ClassCounts = {
+    sourcesConfirmed: sources.error ? undefined : (sources.count ?? 0),
     materialsReady: materials.count ?? 0,
     materialsFailed: failed.count ?? 0,
     objectives: objectives.count ?? 0,
