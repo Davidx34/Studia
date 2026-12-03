@@ -10,7 +10,7 @@ const plan: Blueprint = {
   periods: [{ id: 'p1', name: 'Corte 1', order: 1, weight: 100, assessesOutcomeIds: ['r'], objectives: [{ id: 'o', title: 'Obj', outcomeIds: ['r'], modules: [{ id: 'a', title: 'A', order: 1 }, { id: 'b', title: 'B', order: 2 }] }] }],
 };
 // El mapa ordena 1, 2; el plan al reves: primero el 2.
-const modules = [{ id: id(1), prerequisites: [] }, { id: id(2), prerequisites: [id(1)] }, { id: id(3), prerequisites: [id(1)] }];
+const modules = [{ id: id(1), title: 'Uno', prerequisites: [] }, { id: id(2), title: 'Tarjeta dos', prerequisites: [id(1)] }, { id: id(3), title: 'Tres', prerequisites: [id(1)] }];
 const links = [{ nodeId: 'a', moduleId: id(2) }, { nodeId: 'b', moduleId: id(1) }];
 const view = (attempts: Record<string, number[]> = {}) => buildCourseView({ plan, links, moduleAttempts: new Map(Object.entries(attempts)) });
 const short = (r: ReturnType<typeof classModuleList<(typeof modules)[number]>>) => r.map((x) => [x.module.id.slice(-1), x.locked, x.completed]);
@@ -19,7 +19,7 @@ describe('modulos de la pantalla de la clase', () => {
   it('con plan publicado manda el orden y el candado del plan; lo no enlazado va al final con sus prerrequisitos', () => {
     const r = classModuleList({ modules, progress: new Map(), plan: { view: view(), scoresAvailable: true } });
     expect(short(r)).toEqual([['2', false, false], ['1', true, false], ['3', true, false]]);
-    expect(r[1].lockHint).toContain('Sigue: «A»');
+    expect(r[1].lockHint).toContain('Sigue: «Tarjeta dos»');
   });
 
   it('al dominar el primero del plan se abre el siguiente', () => {
