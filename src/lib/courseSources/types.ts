@@ -32,8 +32,8 @@ export interface ExamItem {
 }
 
 export type Analysis =
-  | { kind: 'guide'; topics: GuideTopic[]; weeks: number | null; classesPerWeek: number | null; warnings: string[] }
-  | { kind: 'final_exam'; items: ExamItem[]; warnings: string[] };
+  | { kind: 'guide'; topics: GuideTopic[]; weeks: number | null; classesPerWeek: number | null; warnings: string[]; models?: string[] }
+  | { kind: 'final_exam'; items: ExamItem[]; warnings: string[]; models?: string[] };
 
 export const SOURCE_LIMITS = {
   minChars: 40,

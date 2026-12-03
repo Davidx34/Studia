@@ -282,8 +282,8 @@ describe('ruta /api/exam-bank', () => {
     expect(idx('consumeQuota(')).toBeLessThan(idx('generateAndStore('));
   });
   it('generar: sin un proveedor distinto del que escribe NO hay juez (se dice, no se finge)', () => {
-    expect(route).toContain('judge: hasJudgeProvider() ? callJudgeModel : undefined,');
-    expect(route).toContain('model: callStudyModel,');
+    expect(route).toContain('judge: hasJudgeProvider() ? judgeExcluding(writer.providers) : undefined');
+    expect(route).toContain('model: writer.call,');
   });
   it('generar: la recuperacion del material esta acotada a la clase del profesor y el resumen no incluye contenido', () => {
     expect(route).toContain('retrieve: (query) => retrieveExamChunks(admin, { classroomId, query }),');

@@ -5,7 +5,8 @@ import { parseAnalysis } from '@/lib/courseSources/analysis';
 import { analyzeSource } from '@/lib/courseSources/analyze';
 import { extractSourceText } from '@/lib/courseSources/extract';
 import { SOURCE_KINDS, SOURCE_LIMITS, type SourceKind } from '@/lib/courseSources/types';
-import { callInteractiveModel, hasStudyProvider } from '@/lib/study/generate';
+import { hasStudyProvider } from '@/lib/study/generate';
+import { creationCaller, logGeneration, modelLabels } from '@/lib/ai/creation';
 import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody } from '@/lib/security/rateLimit';
 
 // Punto de partida del curso (guia y examen final). SOLO el profesor DUEÑO de la clase; el navegador no escribe la tabla (migracion 129). El examen es secreto.
@@ -60,12 +61,16 @@ export async function POST(req: NextRequest) {
     if (!quota.allowed) return NextResponse.json(quotaDeniedBody(quota.retryAfterSeconds, 'analizar documentos'), { status: 429, headers: { 'Retry-After': String(quota.retryAfterSeconds) } });
 
     const filename = file ? file.name.slice(0, 200) || 'documento' : 'Texto pegado.txt';
+    const startedAt = Date.now();
     const extracted = await extractSourceText(filename, file ? new Uint8Array(await file.arrayBuffer()) : new TextEncoder().encode(pasted));
     if (!extracted.ok) return fail(422, extracted.message);
 
-    const result = await analyzeSource(kind, extracted.text, callInteractiveModel);
+    // Lo que tardo leer el archivo se descuenta del plazo de la IA.
+    const writer = creationCaller({ deadlineMs: 270_000 - (Date.now() - startedAt) });
+    const result = await analyzeSource(kind, extracted.text, writer.call);
+    await logGeneration(admin, { task: 'course_source', classroomId }, writer.served);
     if (!result.ok) return fail(result.reason === 'noResponse' ? 503 : 422, result.message);
-    const analysis = { ...result.analysis, warnings: [...extracted.warnings, ...result.analysis.warnings].slice(0, 20) };
+    const analysis = { ...result.analysis, models: modelLabels(writer.served), warnings: [...extracted.warnings, ...result.analysis.warnings].slice(0, 20) };
 
     const { error } = await admin
       .from('course_sources')

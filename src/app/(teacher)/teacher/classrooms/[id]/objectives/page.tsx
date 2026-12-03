@@ -4,6 +4,9 @@ import ObjectivesClient from './ObjectivesClient';
 import { ALL_MINIGAME_IDS, sanitizeMinigameIds } from '@/lib/questions/minigameCatalog';
 import { countServable, resolveQuestionCount, planFill } from '@/lib/questions/poolPlan';
 
+// Generar preguntas puede tardar varios minutos (las acciones de esta pagina cuentan contra este limite).
+export const maxDuration = 300;
+
 export default async function ObjectivesPage({ params }: { params: { id: string } }) {
   const supabase = await createServerSupabase();
   const {

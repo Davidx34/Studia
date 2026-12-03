@@ -75,10 +75,10 @@ export async function analyzeSource(kind: SourceKind, text: string, call: ModelC
   let unproven = 0;
   let excluded = 0;
 
-  // De tres en tres, para no pasar del tope de tiempo de la ruta.
-  for (let i = 0; i < blocks.length; i += 3) {
+  // De seis en seis: como mucho dos tandas, para que cada llamada pueda esperar sin pasar del tope de la ruta.
+  for (let i = 0; i < blocks.length; i += 6) {
     const replies = await Promise.all(
-      blocks.slice(i, i + 3).map(async (block) => {
+      blocks.slice(i, i + 6).map(async (block) => {
         if (sanitizeMaterialText(block).suspicious) return 'excluded' as const;
         const raw = await call(prompt(kind, block));
         if (raw) answered++;

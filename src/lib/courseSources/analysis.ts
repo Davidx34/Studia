@@ -31,10 +31,11 @@ const list = <T>(v: unknown, f: (x: unknown) => T | null): T[] => (Array.isArray
 export function parseAnalysis(kind: SourceKind, v: unknown): Analysis | null {
   if (!isObj(v)) return null;
   const warnings = list(v.warnings, (w) => clean(w, 300) || null).slice(0, 20);
+  const models = list(v.models, (m) => clean(m, 120) || null).slice(0, 10);
   if (kind === 'guide') {
     const topics = list(v.topics, toTopic);
-    return topics.length ? { kind, topics, weeks: intIn(v.weeks, L.weeks), classesPerWeek: intIn(v.classesPerWeek, L.classesPerWeek), warnings } : null;
+    return topics.length ? { kind, topics, weeks: intIn(v.weeks, L.weeks), classesPerWeek: intIn(v.classesPerWeek, L.classesPerWeek), warnings, models } : null;
   }
   const items = list(v.items, toItem);
-  return items.length ? { kind, items, warnings } : null;
+  return items.length ? { kind, items, warnings, models } : null;
 }

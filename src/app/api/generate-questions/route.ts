@@ -4,6 +4,7 @@ import { doctrineEnabled } from '@/lib/aiLearning/doctrine';
 import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminSupabase, hasServiceRoleKey } from '@/lib/supabase/admin';
+import { logGeneration, type Served } from '@/lib/ai/creation';
 import { isValidQuestion } from '@/lib/lesson/validateQuestion';
 import {
   getRagContext,
@@ -87,7 +88,9 @@ ${ANTI_HALLUCINATION_BLOCK}
 Responde SOLO con JSON valido:
 {"questions":[...4 preguntas aqui...]}`;
 
-  const questions = (await callCohere(prompt, 4)) ?? [];
+  const served: Served[] = [];
+  const questions = (await callCohere(prompt, 4, { onServed: (s) => served.push(s) })) ?? [];
+  if (hasServiceRoleKey()) await logGeneration(createAdminSupabase(), { task: 'lesson_questions', moduleId }, served);
   const numbered = questions.map((q: any, i: number) => ({ ...q, id: `repaso-${i}` }));
   const verdicts = await judgeQuestionsBatch(numbered, context || '');
   return questions.filter((_: any, i: number) => {
@@ -292,7 +295,9 @@ export async function POST(req: NextRequest) {
       useDoctrine: doctrineEnabled(),
     });
 
-    const questions = await callCohere(built.prompt, built.total);
+    const served: Served[] = [];
+    const questions = await callCohere(built.prompt, built.total, { onServed: (s) => served.push(s) });
+    if (moduleId && hasServiceRoleKey()) await logGeneration(createAdminSupabase(), { task: 'lesson_questions', classroomId: classroomOfModule, moduleId }, served);
     if (!questions) return failOr(NextResponse.json({ error: 'Cohere generation failed' }, { status: 500 }));
     // Normaliza cada minijuego a la misma forma anidada (game_type/game_data) que usan
     // las filas servidas desde cache, para que el cliente no tenga que manejar N shapes.

@@ -9,6 +9,8 @@
 // antes cada camino tenia su propia copia del prompt y ya habian divergido.
 
 import { isValidQuestion } from '@/lib/lesson/validateQuestion';
+import { logGeneration, type Served } from '@/lib/ai/creation';
+import { createAdminSupabase, hasServiceRoleKey } from '@/lib/supabase/admin';
 import { getRagContext, normalizeGeneratedQuestion, callCohere, hasGenerationProvider, hasEnoughMaterial } from '@/lib/questions/cohereGeneration';
 import { getOrCreateModuleConcepts, conceptTaxonomyPromptBlock } from '@/lib/questions/conceptTaxonomy';
 import { resolveQuestionCount, countServable, planFill } from '@/lib/questions/poolPlan';
@@ -127,6 +129,7 @@ export async function regenerateModulePool(
   // backup) en vez de 1 sola mantiene cada peticion comodamente por debajo
   // del techo. Los minijuegos (mas pesados en tokens) solo van en el batch
   // activo -- el backup es reserva simple, no necesita la misma variedad.
+  const served: Served[] = [];
   async function generateBatch(count: number, minigames: string[]): Promise<{ raw: any[] | null; requested: Set<string> }> {
     if (count <= 0) return { raw: [], requested: new Set() };
     const built = buildGenerationPrompt({
@@ -139,13 +142,16 @@ export async function regenerateModulePool(
       playbookBlock: withEvidenceBlock(playbookBlock),
       useDoctrine: doctrineEnabled(),
     });
-    return { raw: await callCohere(built.prompt, built.total), requested: new Set(built.requestedTypes) };
+    return { raw: await callCohere(built.prompt, built.total, { teacherCreating: true, onServed: (s) => served.push(s) }), requested: new Set(built.requestedTypes) };
   }
 
   const [activeBatch, backupBatch] = await Promise.all([
     generateBatch(activeCount, activeMinigames),
     generateBatch(backupCount, []),
   ]);
+
+  // El registro solo lo escribe la llave de servicio (migracion 130); a este punto ya se comprobo que el modulo es del profesor.
+  await logGeneration(hasServiceRoleKey() ? createAdminSupabase() : null, { task: 'lesson_questions', classroomId: moduleRow.classroom_id, moduleId }, served);
 
   if (!activeBatch.raw && !backupBatch.raw) {
     return { ok: false, error: 'Cohere generation failed tras reintentos' };

@@ -59,7 +59,9 @@ export default function ExamBankClient({ classroomId, tableMissing, groups: init
     setBusy(null);
     if (!r.ok) return setNotice({ tone: 'error', text: r.data?.error ?? 'No se pudieron generar preguntas.' });
     const saved = r.data?.saved;
-    setNotice({ tone: 'ok', text: typeof saved === 'number' ? (saved === 0 ? 'La IA no logro escribir preguntas validas con ese material. Prueba con otro modulo.' : `${saved} ${saved === 1 ? 'pregunta nueva lista' : 'preguntas nuevas listas'} para revisar.`) : 'Listo.' });
+    const models: string[] = Array.isArray(r.data?.models) ? r.data.models : [];
+    const by = models.length > 0 ? ` Escritas con ${models.join(', ')}.${models.some((m) => m.endsWith('(respaldo)')) ? ' El modelo principal no respondió: revísalas con más atención.' : ''}` : '';
+    setNotice({ tone: 'ok', text: (typeof saved === 'number' ? (saved === 0 ? 'La IA no logro escribir preguntas validas con ese material. Prueba con otro modulo.' : `${saved} ${saved === 1 ? 'pregunta nueva lista' : 'preguntas nuevas listas'} para revisar.`) : 'Listo.') + by });
     router.refresh();
   };
 

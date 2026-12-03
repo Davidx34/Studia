@@ -418,7 +418,12 @@ export function questionChain(env: Record<string, string | undefined> = process.
   return [head, ...base.filter((c) => !(c.provider === head.provider && c.model === head.model))];
 }
 
-export async function callCohere(prompt: string, expectedCount?: number): Promise<any[] | null> {
+export interface GenerationOptions {
+  onServed?: (s: { provider: string; model: string; fallback: boolean }) => void; // quien escribio, para el registro
+  teacherCreating?: boolean; // el profesor esta creando la clase: se reintenta el modelo preferido antes de bajar a un respaldo
+}
+
+export async function callCohere(prompt: string, expectedCount?: number, opts: GenerationOptions = {}): Promise<any[] | null> {
   const fallbackAvailable = hasProviderFor('generation');
   const gatewayFirst = generationPrimary() === 'gateway' && fallbackAvailable;
 
@@ -440,8 +445,10 @@ export async function callCohere(prompt: string, expectedCount?: number): Promis
     maxTokens: 6000, // Cohere lo recorta solo a su maximo (4096)
     json: true,
     chain,
+    // Con el profesor: dos intentos al preferido y 70 s por llamada, para que preferido y respaldo quepan en los 300 s de la funcion.
+    timeoutMs: opts.teacherCreating ? 70_000 : undefined,
     maxAttempts: 5,
-    attemptsPerCandidate: (c) => (c.provider === 'cohere' ? cohereTries : 1),
+    attemptsPerCandidate: (c) => (c.provider === 'cohere' ? cohereTries : opts.teacherCreating && c.provider === chain[0].provider && c.model === chain[0].model ? 2 : 1),
     validate: (text) => {
       const questions = extractJsonQuestions(text);
       if (!questions || questions.length === 0) return null;
@@ -456,5 +463,6 @@ export async function callCohere(prompt: string, expectedCount?: number): Promis
   }
   if (r.provider !== chain[0].provider) console.log(`[LLM_FALLBACK] generacion servida por ${r.provider}/${r.model}: ${r.value.length} preguntas (${describeAttempts(r.attempts)})`);
   else if (r.attempts.length > 1) console.log(`[callCohere] ${describeAttempts(r.attempts)}`);
+  opts.onServed?.({ provider: r.provider, model: r.model, fallback: r.provider !== chain[0].provider || r.model !== chain[0].model });
   return r.value;
 }
