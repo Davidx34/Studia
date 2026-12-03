@@ -23,11 +23,12 @@ describe('las pantallas del estudiante usan la misma definicion', () => {
   const read = (p: string) => fs.readFileSync(p, 'utf8');
   it('pagina de la clase', () => {
     const c = read('src/app/(student)/my-classes/[id]/page.tsx');
-    expect(c).toContain("import { isMastered, isRetry } from '@/lib/progress/mastery';");
-    expect(c).toContain('.filter((p: any) => isMastered(p)).length');
-    expect(c).toContain('!isMastered(prevProgress)');
-    expect(c).toContain('const isCompleted = isMastered(progress);');
+    expect(c).toContain("import { isRetry } from '@/lib/progress/mastery';");
+    expect(c).toContain('classModuleList(');
+    expect(c).toContain('items.filter((i) => i.completed).length');
     expect(c).toContain("const isInProgress = progress?.status === 'in_progress' || isRetry(progress);");
+    // El candado y el completado salen de classModuleList, que sin plan usa la misma definicion.
+    expect(read('src/lib/blueprint/classModuleList.ts')).toContain("import { isMastered } from '@/lib/progress/mastery';");
   });
   it('panel: el total y las clases cuentan solo dominados', () => {
     const c = read('src/app/(student)/dashboard/page.tsx');
