@@ -118,6 +118,11 @@ describe('politicas', () => {
       for (let i = 1; i < pol.rules.length; i++) expect(pol.rules[i].limit).toBeGreaterThan(pol.rules[i - 1].limit);
     }
   });
+  it('al profesor solo se le limita por minuto (sin tope por hora ni por dia)', () => {
+    for (const [name, pol] of Object.entries(QUOTA_POLICIES)) {
+      if (name !== 'examSession') expect(pol.rules.map((r) => r.seconds), name).toEqual([60]);
+    }
+  });
   it('los buckets son distintos', () => {
     expect(QUOTA_POLICIES.memoryBuild.bucket).not.toBe(QUOTA_POLICIES.labDesign.bucket);
   });

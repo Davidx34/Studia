@@ -1,4 +1,4 @@
-// Limite de uso de las rutas de IA, POR PROFESOR y por ruta, con VARIAS ventanas a la vez (por minuto, por hora, por dia). Cada pasada de la memoria o cada diseño de laboratorio gasta
+// Limite de uso de las rutas de IA, POR USUARIO y por ruta, con una o varias ventanas (por minuto, por hora, por dia). Cada pasada de la memoria o cada diseño de laboratorio gasta
 // cuota de los proveedores de IA: sin tope, un profesor (o una sesion robada) podia agotarla para todos repitiendo la peticion.
 //
 // El contador vive en Postgres (migracion 080, consume_ai_quota): en Vercel cada instancia serverless tiene su propia memoria y se reinicia en frio, asi que un contador en memoria no
@@ -17,27 +17,14 @@ export interface QuotaPolicy {
   rules: readonly QuotaRule[];
 }
 
-// Topes elegidos para el piloto (un profesor real usa estas rutas unas pocas veces al dia; los topes dejan margen sin permitir el abuso):
-//  - memoria: una "pasada" lee varios bloques con IA; la cadena automatica del panel encadena hasta 12 pasadas seguidas por clic -> 6 por minuto y 40 por hora lo permiten.
-//  - diseño: cada peticion hace de 2 a 4 llamadas a la IA -> 3 por minuto, 20 por hora, 80 por dia.
+// Decision del dueño (2026-12-03): a los PROFESORES no se les pone tope por dia ni por hora, porque casi todo su consumo de IA ocurre de golpe al montar la clase.
+// Queda solo el tope por minuto: una persona no lo nota, pero corta un bucle por error o una sesion robada. El gasto se vigila con la alerta de presupuesto del proveedor.
+// Los estudiantes conservan su tope por hora en las rutas de examen.
 export const QUOTA_POLICIES = {
-  memoryBuild: {
-    bucket: 'memory.build',
-    rules: [
-      { seconds: 60, limit: 6 },
-      { seconds: 3600, limit: 40 },
-      { seconds: 86400, limit: 150 },
-    ],
-  },
-  blueprintGenerate: {
-    bucket: 'blueprint.gen',
-    rules: [
-      { seconds: 60, limit: 2 },
-      { seconds: 3600, limit: 12 },
-      { seconds: 86400, limit: 40 },
-    ],
-  },
-  // Empezar y entregar examenes (sin IA: solo base de datos); frena el abuso, no el uso normal.
+  // La cadena automatica del panel encadena hasta 12 pasadas seguidas por clic.
+  memoryBuild: { bucket: 'memory.build', rules: [{ seconds: 60, limit: 6 }] },
+  blueprintGenerate: { bucket: 'blueprint.gen', rules: [{ seconds: 60, limit: 2 }] },
+  // Empezar y entregar examenes (estudiantes; sin IA: solo base de datos); frena el abuso, no el uso normal.
   examSession: {
     bucket: 'exam.sess',
     rules: [
@@ -46,48 +33,12 @@ export const QUOTA_POLICIES = {
     ],
   },
   // Leer la guia o el examen final del curso: hasta 12 llamadas a la IA por documento.
-  courseSource: {
-    bucket: 'course.source',
-    rules: [
-      { seconds: 60, limit: 3 },
-      { seconds: 3600, limit: 12 },
-      { seconds: 86400, limit: 30 },
-    ],
-  },
-  examGenerate: {
-    bucket: 'exam.gen',
-    rules: [
-      { seconds: 60, limit: 3 },
-      { seconds: 3600, limit: 20 },
-      { seconds: 86400, limit: 80 },
-    ],
-  },
-  // Audio de materiales: cada peticion es una tanda de ~45 s; un material largo encadena varias.
-  audioGenerate: {
-    bucket: 'audio.gen',
-    rules: [
-      { seconds: 60, limit: 6 },
-      { seconds: 3600, limit: 150 },
-      { seconds: 86400, limit: 600 },
-    ],
-  },
-  // Sugerencias del panel del profesor: una llamada (dos si la primera no sirve) por clic.
-  teacherInsights: {
-    bucket: 'teacher.ideas',
-    rules: [
-      { seconds: 60, limit: 3 },
-      { seconds: 3600, limit: 15 },
-      { seconds: 86400, limit: 40 },
-    ],
-  },
-  labDesign: {
-    bucket: 'lab.design',
-    rules: [
-      { seconds: 60, limit: 3 },
-      { seconds: 3600, limit: 20 },
-      { seconds: 86400, limit: 80 },
-    ],
-  },
+  courseSource: { bucket: 'course.source', rules: [{ seconds: 60, limit: 3 }] },
+  examGenerate: { bucket: 'exam.gen', rules: [{ seconds: 60, limit: 3 }] },
+  // Cada peticion es una tanda de ~45 s; un material largo encadena varias.
+  audioGenerate: { bucket: 'audio.gen', rules: [{ seconds: 60, limit: 6 }] },
+  teacherInsights: { bucket: 'teacher.ideas', rules: [{ seconds: 60, limit: 3 }] },
+  labDesign: { bucket: 'lab.design', rules: [{ seconds: 60, limit: 3 }] },
 } as const satisfies Record<string, QuotaPolicy>;
 
 export type QuotaSource = 'db' | 'memory';
