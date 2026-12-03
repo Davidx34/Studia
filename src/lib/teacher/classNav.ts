@@ -32,6 +32,7 @@ export const CLASS_GROUPS: ClassGroup[] = [
     label: 'Planear',
     step: 2,
     sections: [
+      { slug: 'partida', label: 'Punto de partida' },
       { slug: 'objectives', label: 'Objetivos' },
       { slug: 'plan', label: 'Plan del curso' },
       { slug: 'modules', label: 'Módulos' },
