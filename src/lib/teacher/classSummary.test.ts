@@ -17,6 +17,15 @@ describe('nextStep', () => {
   });
 });
 
+describe('punto de partida', () => {
+  it('va primero en una clase sin modulos y solo hasta confirmar los dos documentos', () => {
+    expect(nextStep({ ...EMPTY, sourcesConfirmed: 0 }).slug).toBe('partida');
+    expect(nextStep({ ...EMPTY, sourcesConfirmed: 1, materialsReady: 2 }).slug).toBe('partida');
+    expect(nextStep({ ...EMPTY, sourcesConfirmed: 2 }).slug).toBe('materials');
+    expect(nextStep({ ...FULL, sourcesConfirmed: 0 }).slug).toBe('progress');
+  });
+});
+
 describe('stageSummaries', () => {
   it('una clase completa no tiene avisos', () => {
     const s = stageSummaries(FULL);
