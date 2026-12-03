@@ -8,6 +8,8 @@ import { regenerateModulePool } from '@/lib/questions/regeneratePool';
 // esta ruta respeta exactamente los minigame_types que el profesor eligio para el
 // modulo, genera el doble de preguntas configuradas (mitad activas, mitad de
 // reserva) y REEMPLAZA el pool existente del modulo de una sola vez.
+export const maxDuration = 300;
+
 export async function POST(req: NextRequest) {
   try {
     const { moduleId } = await req.json();

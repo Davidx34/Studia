@@ -7,15 +7,17 @@ import type { ModelCaller } from './examJudge';
 
 export const hasJudgeProvider = (env: Record<string, string | undefined> = process.env): boolean => chainFor('judge', env).some((c) => c.provider !== 'cohere');
 
-export const callJudgeModel: ModelCaller = async (prompt) => {
+// Quien juzga nunca es quien escribio: se excluye Cohere y, ademas, los proveedores que respondieron al generar (con AI_PROFILE=paid el primer juez de la cadena es
+// el mismo Gemini que escribe). Si no queda ninguno, la pregunta queda sin juzgar, nunca aprobada.
+export const judgeExcluding = (writers: () => readonly string[], route: typeof routeText = routeText): ModelCaller => async (prompt) => {
   if (!hasJudgeProvider()) return null;
-  const r = await routeText<string>({
+  const r = await route<string>({
     task: 'judge',
     prompt,
     maxTokens: 1500,
     temperature: 0,
     json: true,
-    exclude: ['cohere'],
+    exclude: ['cohere', ...writers()],
     validate: (text) => (text.trim() ? { value: text, quality: 1 } : null),
   });
   if (!r.ok) {
@@ -24,3 +26,5 @@ export const callJudgeModel: ModelCaller = async (prompt) => {
   }
   return r.value;
 };
+
+export const callJudgeModel: ModelCaller = judgeExcluding(() => []);

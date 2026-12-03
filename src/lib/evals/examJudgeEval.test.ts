@@ -128,7 +128,7 @@ describe('el modelo del juez nunca es Cohere', () => {
   const src = fs.readFileSync(path.join(process.cwd(), 'src/lib/blueprint/examJudgeModel.ts'), 'utf8');
   it('usa la tarea judge del gateway, excluye a Cohere y devuelve null si no hay otro proveedor', () => {
     expect(src).toContain("task: 'judge'");
-    expect(src).toContain("exclude: ['cohere']");
+    expect(src).toContain("exclude: ['cohere', ...writers()]");
     // determinista: un juez con temperatura alta daria veredictos distintos para la misma pregunta
     expect(src).toContain('temperature: 0,');
     expect(src).toContain("c.provider !== 'cohere'");

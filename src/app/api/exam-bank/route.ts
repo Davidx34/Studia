@@ -5,9 +5,10 @@ import { reviewQuestion } from '@/lib/blueprint/examBank';
 import { supabaseBankDb } from '@/lib/blueprint/examBankDb';
 import { generateAndStore } from '@/lib/blueprint/examFlow';
 import { retrieveExamChunks } from '@/lib/blueprint/examChunks';
-import { callJudgeModel, hasJudgeProvider } from '@/lib/blueprint/examJudgeModel';
+import { judgeExcluding, hasJudgeProvider } from '@/lib/blueprint/examJudgeModel';
 import { supabaseBlueprintDb } from '@/lib/blueprint/storeDb';
-import { callStudyModel, hasStudyProvider } from '@/lib/study/generate';
+import { hasStudyProvider } from '@/lib/study/generate';
+import { creationCaller, logGeneration, modelLabels } from '@/lib/ai/creation';
 import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody } from '@/lib/security/rateLimit';
 
 // Banco de preguntas de examen. SOLO el profesor DUEÑO de la clase (cualquier otro recibe 404). Acciones:
@@ -15,7 +16,7 @@ import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody } from '@/lib/security/ra
 //   - generate: la IA escribe preguntas para UNA comprension en UN modulo, apoyadas en el material de la clase, pasan por el juez de sustento y se guardan PENDIENTES de revision.
 // Leer el banco NO pasa por aqui: lo hace el navegador con su sesion y la RLS de la migracion 088 (solo el profesor dueño ve las preguntas; un estudiante, JAMAS: tienen las claves).
 // El navegador no escribe la tabla. Ninguna respuesta devuelve el contenido de una pregunta.
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
@@ -63,21 +64,23 @@ export async function POST(req: NextRequest) {
     const quota = await consumeQuota((fn, args) => admin.rpc(fn, args), user.id, QUOTA_POLICIES.examGenerate);
     if (!quota.allowed) return NextResponse.json(quotaDeniedBody(quota.retryAfterSeconds, 'generar preguntas de examen'), { status: 429, headers: { 'Retry-After': String(quota.retryAfterSeconds) } });
 
+    const writer = creationCaller({ deadlineMs: 240_000 });
     const r = await generateAndStore(
       {
         plans: supabaseBlueprintDb(admin),
         bank: supabaseBankDb(admin),
         retrieve: (query) => retrieveExamChunks(admin, { classroomId, query }),
-        model: callStudyModel,
+        model: writer.call,
         // Sin un proveedor distinto del que escribe, no hay juez: las preguntas se guardan como "no juzgadas" (NO aprobadas) y la respuesta lo dice.
-        judge: hasJudgeProvider() ? callJudgeModel : undefined,
+        judge: hasJudgeProvider() ? judgeExcluding(writer.providers) : undefined,
       },
       { classroomId },
       { outcomeId: body.outcomeId, nodeId: body.nodeId, count: body?.count }
     );
+    await logGeneration(admin, { task: 'exam_questions', classroomId }, writer.served);
     if (!r.ok) return fail(r.status, r.error);
     const { ok: _ok, ...summary } = r;
-    return NextResponse.json({ ok: true, ...summary });
+    return NextResponse.json({ ok: true, ...summary, models: modelLabels(writer.served) });
   } catch (e) {
     console.error('[exam-bank] error:', e instanceof Error ? e.message : 'desconocido');
     return fail(500, 'Error inesperado.');

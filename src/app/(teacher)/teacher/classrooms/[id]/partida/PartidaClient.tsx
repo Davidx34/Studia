@@ -138,6 +138,12 @@ function SourceCard({ classroomId, kind, initial }: { classroomId: string; kind:
           <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">
             Esto entendió la IA de «{source.filename}»: {a.kind === 'guide' ? `${a.topics.length} temas.` : `${a.items.length} preguntas.`} Revísalo, quita lo que sobre y confirma.
           </p>
+          {a.models && a.models.length > 0 && (
+            <p className="text-sm text-fg-muted [overflow-wrap:anywhere]">
+              Leído con {a.models.join(', ')}.
+              {a.models.some((m) => m.endsWith('(respaldo)')) ? ' El modelo principal no respondió en alguna parte: revisa con más atención o vuelve a leerlo.' : ''}
+            </p>
+          )}
           {a.warnings.length > 0 && (
             <ul className="list-disc rounded-xl border border-line-strong bg-surface-2 p-3 pl-7 text-sm text-fg">
               {a.warnings.map((w) => (
