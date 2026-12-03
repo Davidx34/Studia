@@ -1,5 +1,9 @@
 import { redirect } from 'next/navigation';
-import { isMastered, isRetry } from '@/lib/progress/mastery';
+import { isRetry } from '@/lib/progress/mastery';
+import { classModuleList } from '@/lib/blueprint/classModuleList';
+import { loadCourseData } from '@/lib/blueprint/studentData';
+import { buildCourseView } from '@/lib/blueprint/studentView';
+import { createAdminSupabase, hasServiceRoleKey } from '@/lib/supabase/admin';
 import Link from 'next/link';
 import { BookOpen, BrainCircuit, CheckCircle2, Dumbbell, FlaskConical, ListChecks, Lock, Play } from 'lucide-react';
 import { createServerSupabase } from '@/lib/supabase/server';
@@ -88,8 +92,23 @@ export default async function StudentClassPage({ params }: { params: { id: strin
   const planCount = await (supabase as any).from('course_blueprints').select('id', { count: 'exact', head: true }).eq('classroom_id', params.id).eq('status', 'published');
   const hasPlan = !planCount.error && (planCount.count ?? 0) > 0;
 
+  // Con plan publicado, el orden y los candados salen del plan (como el recorrido y como el servidor al abrir la leccion). Un fallo aqui NUNCA debe impedir abrir la clase.
+  let planState: Parameters<typeof classModuleList>[0]['plan'] = null;
+  if (hasPlan) {
+    try {
+      const data = await loadCourseData({ db: supabase, admin: hasServiceRoleKey() ? createAdminSupabase() : null, classroomId: params.id, studentId: user.id });
+      if (data.status === 'ok') {
+        const view = buildCourseView({ plan: data.plan, links: data.links, moduleAttempts: data.moduleAttempts, periodExamAttempts: data.periodExamAttempts, finalExamAttempts: data.finalExamAttempts });
+        planState = { view, scoresAvailable: data.scoresAvailable };
+      }
+    } catch (e) {
+      console.warn('[class-plan-order]', e instanceof Error ? e.message : e);
+    }
+  }
+  const items = classModuleList({ modules: (modules ?? []) as any[], progress: progressMap, plan: planState });
+
   const teacher = (classroom as any).profiles;
-  const completedCount = Array.from(progressMap.values()).filter((p: any) => isMastered(p)).length;
+  const completedCount = items.filter((i) => i.completed).length;
   const total = modules?.length ?? 0;
   const pct = total > 0 ? (completedCount / total) * 100 : 0;
 
@@ -138,11 +157,8 @@ export default async function StudentClassPage({ params }: { params: { id: strin
         <section aria-labelledby="modulos-clase" className="space-y-4">
           <h2 id="modulos-clase" className="text-xl font-bold text-fg">Módulos de la clase</h2>
           <ul className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {modules.map((module: any, index: number) => {
+            {items.map(({ module, locked: isLocked, completed: isCompleted, lockHint }) => {
               const progress = progressMap.get(module.id);
-              const prevProgress = index > 0 ? progressMap.get((modules[index - 1] as any).id) : null;
-              const isLocked = index > 0 && !isMastered(prevProgress);
-              const isCompleted = isMastered(progress);
               const isInProgress = progress?.status === 'in_progress' || isRetry(progress);
               return (
                 <li key={module.id}>
@@ -163,7 +179,7 @@ export default async function StudentClassPage({ params }: { params: { id: strin
                     <h3 className={`font-semibold ${isLocked ? 'text-fg-muted' : 'text-fg'}`}>{module.title}</h3>
                     {module.description && <p className="text-fg-muted text-sm mt-1">{module.description}</p>}
                     {masteryByModule.get(module.id) && <MasteryBadge mastery={masteryByModule.get(module.id)!} />}
-                    {isLocked && <p className="text-xs text-fg-muted mt-2">Completa el módulo anterior para desbloquearlo.</p>}
+                    {lockHint && <p className="text-xs text-fg-muted mt-2">{lockHint}</p>}
                     <div className="flex justify-between items-center mt-auto pt-3 border-t border-line">
                       <span className="text-xs text-fg-muted">{module.estimated_time_minutes} min</span>
                       {!isLocked && (
