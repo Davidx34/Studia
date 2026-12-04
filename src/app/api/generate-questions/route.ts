@@ -33,6 +33,7 @@ import { judgeForServing, verdictPatch, AWAITING_REVIEW_MESSAGE } from '@/lib/qu
 import { judgeQuestionsBatch } from '@/lib/questions/judge';
 import { loadClassroomCalibration } from '@/lib/aiLearning/calibrationLoader';
 import { bankReferences, dropRepeated, repeatedSummary } from '@/lib/questions/repeated';
+import { askedElsewhereBlock, dropRepeatedAcrossModules, loadSiblingQuestions } from '@/lib/questions/classroomBank';
 import { startLessonAttempt } from '@/lib/grading/lessonAttempt';
 import { checkLessonAccess } from '@/lib/blueprint/lessonAccess';
 import { questionBank } from '@/lib/grading/bankAccess';
@@ -284,6 +285,8 @@ export async function POST(req: NextRequest) {
     // (src/lib/questions/generationConfig.ts), asi que no pueden divergir.
     const TOTAL_QUESTIONS = moduleId ? GENERATE_COUNT : SERVE_COUNT;
     const minigameTypes = moduleId ? resolveMinigames({ classAllowed: config.allowedMinigames, moduleChosen }) : [];
+    // Lo que ya preguntan los OTROS modulos de la clase (se lee con el mismo permiso con el que se escribe el banco).
+    const sibling = moduleId && supabase && bankWriter ? await loadSiblingQuestions(supabase, bankWriter, classroomOfModule, moduleId) : [];
     const built = buildGenerationPrompt({
       config,
       moduleTitle,
@@ -291,7 +294,7 @@ export async function POST(req: NextRequest) {
       classicCount: TOTAL_QUESTIONS,
       minigames: minigameTypes,
       conceptBlock: conceptTaxonomyPromptBlock(closedConcepts),
-      playbookBlock: withEvidenceBlock(playbookBlock),
+      playbookBlock: withEvidenceBlock(playbookBlock) + askedElsewhereBlock(sibling),
       useDoctrine: doctrineEnabled(),
     });
 
@@ -332,7 +335,9 @@ export async function POST(req: NextRequest) {
     // Sin repetidas: ni entre las de esta tanda ni contra el banco del modulo (src/lib/questions/repeated.ts).
     const unique = dropRepeated(gate.kept, bankReferences(bankRows, allowedTypeSet(config)));
     if (unique.dropped.length > 0) console.warn('[REPEATED_QUESTIONS]', { moduleId, ...repeatedSummary(unique.dropped) });
-    const validGenerated = unique.kept;
+    const own = dropRepeatedAcrossModules(unique.kept, sibling, ready().length);
+    if (own.dropped.length > 0) console.warn('[REPEATED_ACROSS_MODULES]', { moduleId, descartadas: own.dropped.length });
+    const validGenerated = own.kept;
 
     // Sin modulo real no hay banco ni a quien mostrar una leccion con progreso: respuesta efimera, como antes.
     if (!moduleId || !supabase || !bankWriter) return NextResponse.json({ questions: validGenerated.map(stripEvidence), cached: false });
