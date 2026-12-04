@@ -22,6 +22,10 @@ const linkBtn =
 
 // classroomId: con el, las evaluaciones desbloqueadas llevan a su pantalla; sin el, solo se muestra su estado.
 export function CourseJourney({ view, className, version, scoresAvailable, classroomId }: { view: CourseView; className: string; version: number; scoresAvailable: boolean; classroomId?: string }) {
+  // La nota promedia los cortes MAS la evaluacion final (medio corte): el porcentaje que se muestra es la parte real de cada uno sobre ese total.
+  const totalWeight = view.periods.reduce((sum, p) => sum + p.weight, 0) + view.finalExam.weight;
+  const share = (w: number) => (totalWeight > 0 ? Math.round((w / totalWeight) * 1000) / 10 : 0);
+
   return (
     <div className="space-y-6">
       <header>
@@ -59,7 +63,7 @@ export function CourseJourney({ view, className, version, scoresAvailable, class
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="text-xl font-bold text-fg [overflow-wrap:anywhere]">{p.name}</h2>
             <p className="text-sm text-fg-muted">
-              Vale {p.weight} % del curso · nota del corte: <span className="font-semibold text-fg">{fmt(p.result.score)}</span>
+              Vale {share(p.weight)} % del curso · nota del corte: <span className="font-semibold text-fg">{fmt(p.result.score)}</span>
             </p>
           </div>
           <ul className="space-y-2">
@@ -110,7 +114,7 @@ export function CourseJourney({ view, className, version, scoresAvailable, class
       <section aria-label="Evaluación final" className="space-y-2">
         <h2 className="text-xl font-bold text-fg">Evaluación final</h2>
         <p className="rounded-xl border border-dashed border-line p-3 text-sm text-fg-muted">
-          Comprueba todo el curso y vale medio corte ({Math.round(view.finalExam.weight * 100) / 100} % del curso): {view.finalExam.state === 'locked' ? 'se desbloquea al terminar todos los cortes' : EXAM_STATE[view.finalExam.state]}
+          Comprueba todo el curso y vale medio corte ({share(view.finalExam.weight)} % del curso): {view.finalExam.state === 'locked' ? 'se desbloquea al terminar todos los cortes' : EXAM_STATE[view.finalExam.state]}
           {view.finalExam.attempts > 0 && ` · ${view.finalExam.attempts} ${view.finalExam.attempts === 1 ? 'intento' : 'intentos'} · nota ${fmt(view.finalExam.score)}`}
         </p>
         {view.finalExam.state === 'available' && classroomId && (
