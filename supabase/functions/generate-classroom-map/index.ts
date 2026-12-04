@@ -132,7 +132,19 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: true, dry_run: true, config_found: Boolean(aiConfig), prompt });
   }
 
-  const designerResult = await callMapDesigner(GEMINI_API_KEY!, prompt);
+  // Si todos los modelos fallan (saturacion pasajera), se espera y se intenta una segunda vez antes de rendirse.
+  let designerResult: DesignerResponse;
+  try {
+    designerResult = await callMapDesigner(GEMINI_API_KEY!, prompt).catch(async (e) => {
+      console.warn('[MAP_RETRY]', e instanceof Error ? e.message.slice(0, 200) : e);
+      await new Promise((r) => setTimeout(r, 5000));
+      return callMapDesigner(GEMINI_API_KEY!, prompt);
+    });
+  } catch (e) {
+    console.error('[MAP_FAILED]', e instanceof Error ? e.message.slice(0, 300) : e);
+    // 200 con ok:false: asi la app muestra este mensaje y no «non-2xx status code».
+    return jsonResponse({ ok: false, error: 'El servicio de IA no respondió. Espera un minuto y vuelve a generar el mapa.' });
+  }
 
   if (!designerResult.modules || designerResult.modules.length < 3) {
     return jsonResponse(

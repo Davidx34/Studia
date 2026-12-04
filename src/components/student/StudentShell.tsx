@@ -98,7 +98,7 @@ export function StudentShell({ user, children, pathname: pathnameProp }: { user:
         </div>
       </header>
 
-      <main id="contenido" tabIndex={-1} className="max-w-7xl mx-auto px-4 py-6 sm:p-8 pb-28 md:pb-8 focus:outline-none">
+      <main id="contenido" tabIndex={-1} className="max-w-7xl mx-auto px-4 py-6 sm:p-8 pb-28 sm:pb-28 md:pb-8 focus:outline-none">
         {children}
       </main>
 

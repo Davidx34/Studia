@@ -19,7 +19,7 @@ type Progress = { status?: string | null; best_score?: number | string | null };
 
 const PREVIOUS = 'Completa el módulo anterior para desbloquearlo.';
 
-export function classModuleList<M extends { id: string; prerequisites?: unknown }>(args: {
+export function classModuleList<M extends { id: string; title?: string | null; prerequisites?: unknown }>(args: {
   modules: readonly M[]; // en el orden del mapa
   progress: ReadonlyMap<string, Progress>;
   // null = sin plan publicado (o no se pudo leer). scoresAvailable = false: no se leyeron los intentos, el servidor no bloquea y la pantalla tampoco.
@@ -33,13 +33,18 @@ export function classModuleList<M extends { id: string; prerequisites?: unknown 
   const byId = new Map(modules.map((m) => [m.id, m]));
   const placed = new Set<string>();
   const out: ClassModuleItem<M>[] = [];
+  // El aviso nombra el modulo como lo llama SU TARJETA, no como lo llama el plan: si no, el estudiante no sabe cual es.
+  const { next } = plan.view;
+  const nextNode = plan.view.periods.flatMap((p) => p.modules).find((n) => n.nodeId === next.nodeId);
+  const cardTitle = nextNode?.moduleId ? byId.get(nextNode.moduleId)?.title : null;
+  const hint = nextNode && cardTitle ? next.text.replace(`«${nextNode.title}»`, () => `«${cardTitle}»`) : next.text;
   for (const p of plan.view.periods) {
     for (const node of p.modules) {
       const m = node.moduleId ? byId.get(node.moduleId) : undefined;
       if (!m || placed.has(m.id)) continue;
       placed.add(m.id);
       const completed = plan.scoresAvailable ? node.state === 'mastered' : isMastered(progress.get(m.id));
-      out.push(item(m, plan.scoresAvailable && node.state === 'locked', completed, plan.view.next.text));
+      out.push(item(m, plan.scoresAvailable && node.state === 'locked', completed, hint));
     }
   }
   for (const m of modules) {

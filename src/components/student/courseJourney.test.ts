@@ -59,11 +59,12 @@ describe('CourseJourney', () => {
   });
   it('dice cuanto vale cada corte, la evaluacion del corte (30 %) y la final (medio corte), ', () => {
     const html = render();
-    expect(html).toContain('Vale 40 % del curso');
-    expect(html).toContain('Vale 60 % del curso');
+    // cortes 40 y 60, final 25 (medio corte): sobre 125 son 32 %, 48 % y 20 %
+    expect(html).toContain('Vale 32 % del curso');
+    expect(html).toContain('Vale 48 % del curso');
     expect(html).toContain('vale 30 % del corte');
     expect(html).toContain('Evaluación final');
-    expect(html).toContain('vale medio corte (25 % del curso)');
+    expect(html).toContain('vale medio corte (20 % del curso)');
     expect(html).toContain('se desbloquea al terminar todos los cortes');
   });
   it('con los modulos dominados, la evaluacion del corte esta desbloqueada y lleva a su pantalla (si se conoce la clase)', () => {
