@@ -16,6 +16,7 @@ import { getOrCreateModuleConcepts, conceptTaxonomyPromptBlock } from '@/lib/que
 import { resolveQuestionCount, countServable, planFill } from '@/lib/questions/poolPlan';
 import { resolveConfig, resolveMinigames, enforceAllowedTypes, buildGenerationPrompt, allowedTypeSet } from '@/lib/questions/generationConfig';
 import { bankReferences, dropRepeated, repeatedSummary } from '@/lib/questions/repeated';
+import { askedElsewhereBlock, dropRepeatedAcrossModules, loadSiblingQuestions } from '@/lib/questions/classroomBank';
 import { loadStyleAndMemoryBlock } from '@/lib/aiLearning/classMemory';
 import { evidenceColumns, gateEvidence, withEvidenceBlock } from '@/lib/aiLearning/evidenceGate';
 import { doctrineEnabled } from '@/lib/aiLearning/doctrine';
@@ -77,6 +78,7 @@ export async function regenerateModulePool(
   let activeCount = questionCount;
   let backupCount = questionCount; // reserva = 100% extra, per Mejora Estructural 2
   let existingBackup = 0;
+  let existingServable = 0;
   // Lo que lo nuevo no debe repetir. En 'replace' el banco se borra, asi que solo se compara dentro de la tanda.
   let bankRows: any[] = [];
   if (mode === 'fill') {
@@ -92,6 +94,7 @@ export async function regenerateModulePool(
     activeCount = plan.needActive;
     backupCount = plan.needBackup;
     existingBackup = have.backup;
+    existingServable = have.active + have.backup;
   }
 
   const context = await getRagContext(supabase, moduleId);
@@ -107,6 +110,9 @@ export async function regenerateModulePool(
   const conceptBlock = conceptTaxonomyPromptBlock(closedConcepts);
   // Reglas de estilo activas de la clase (fase 3 de «IA que aprende»). Corre como el profesor dueno: la RLS de ai_playbooks se lo permite.
   const playbookBlock = await loadStyleAndMemoryBlock(supabase, moduleRow.classroom_id);
+
+  // Lo que ya preguntan los OTROS modulos de la clase: se le dice a la IA y despues se descarta lo que aun asi repita.
+  const sibling = await loadSiblingQuestions(supabase, supabase, moduleRow.classroom_id, moduleId);
 
   // Minijuegos de la tanda activa: la lista de la CLASE es la de permitidos; si el
   // profesor fijo una lista para este modulo se usa esa (recortada a lo permitido),
@@ -139,7 +145,7 @@ export async function regenerateModulePool(
       classicCount: count,
       minigames,
       conceptBlock,
-      playbookBlock: withEvidenceBlock(playbookBlock),
+      playbookBlock: withEvidenceBlock(playbookBlock) + askedElsewhereBlock(sibling),
       useDoctrine: doctrineEnabled(),
     });
     return { raw: await callCohere(built.prompt, built.total, { teacherCreating: true, onServed: (s) => served.push(s) }), requested: new Set(built.requestedTypes) };
@@ -187,13 +193,15 @@ export async function regenerateModulePool(
   // Las dos tandas salen de llamadas distintas a la IA: se comparan juntas (y con el banco al completar). Gana la primera, o sea la activa.
   const unique = dropRepeated([...activeValid, ...backupValid], bankReferences(bankRows, allowedTypeSet(config)));
   if (unique.dropped.length > 0) console.warn('[REGENERATE_REPEATED_QUESTIONS]', { moduleId, ...repeatedSummary(unique.dropped) });
+  const own = dropRepeatedAcrossModules(unique.kept, sibling, existingServable);
+  if (own.dropped.length > 0) console.warn('[REGENERATE_REPEATED_ACROSS_MODULES]', { moduleId, descartadas: own.dropped.length });
   const isActive = new Set<any>(activeValid);
-  const activeQuestions = unique.kept.filter((q: any) => isActive.has(q));
-  const backupQuestions = unique.kept.filter((q: any) => !isActive.has(q));
-  const validGenerated = unique.kept;
+  const activeQuestions = own.kept.filter((q: any) => isActive.has(q));
+  const backupQuestions = own.kept.filter((q: any) => !isActive.has(q));
+  const validGenerated = own.kept;
 
   if (validGenerated.length === 0) {
-    return { ok: false, error: unique.dropped.length > 0 ? 'Lo que pasó los filtros repetía preguntas que el módulo ya tiene. No se guardó nada.' : 'No se genero ninguna pregunta valida' };
+    return { ok: false, error: unique.dropped.length + own.dropped.length > 0 ? 'Lo que pasó los filtros repetía preguntas que la clase ya tiene. No se guardó nada.' : 'No se genero ninguna pregunta valida' };
   }
 
   // Solo 'replace' borra el pool existente; 'fill' agrega a lo que ya hay.
