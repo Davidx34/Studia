@@ -32,8 +32,8 @@ export async function extractSourceText(filename: string, bytes: Uint8Array, dep
     console.warn('[COURSE_SOURCE_EXTRACT]', e instanceof Error ? e.message.slice(0, 200) : 'desconocido');
     return { ok: false, message: 'No se pudo leer el archivo. Prueba con otro formato o pega el contenido como texto.' };
   }
-  // Postgres no admite el caracter nulo en texto.
-  text = text.split(String.fromCharCode(0)).join('').trim();
+  // Postgres no admite el caracter nulo en texto. Los saltos de Windows (\r\n, lo que envia un cuadro de texto) se unifican: con \r la clave de respuestas no se leia.
+  text = text.split(String.fromCharCode(0)).join('').replace(/\r\n?/g, '\n').trim();
   if (text.length < SOURCE_LIMITS.minChars) return { ok: false, message: 'Casi no se encontró texto (si es un escaneo o una foto, pega el contenido como texto).' };
   if (text.length > SOURCE_LIMITS.maxChars) return { ok: false, message: 'El documento es demasiado largo. Sube solo la guía o solo el examen.' };
   return { ok: true, text, warnings };
