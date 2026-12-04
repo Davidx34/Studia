@@ -31,7 +31,7 @@ export interface GenerateMapResult {
   error?: string;
 }
 
-export async function generateClassroomMap(classroomId: string): Promise<GenerateMapResult> {
+export async function generateClassroomMap(classroomId: string, moduleCount?: number | null): Promise<GenerateMapResult> {
   const { supabase, user } = await requireUser();
 
   // Verificar ownership
@@ -59,7 +59,7 @@ export async function generateClassroomMap(classroomId: string): Promise<Generat
 
   // Invocar edge function
   const { data, error } = await supabase.functions.invoke('generate-classroom-map', {
-    body: { classroom_id: classroomId },
+    body: { classroom_id: classroomId, ...(moduleCount ? { module_count: moduleCount } : {}) },
   });
 
   if (error) {
@@ -79,7 +79,7 @@ export async function generateClassroomMap(classroomId: string): Promise<Generat
 // regenerateClassroomMap (borra módulos auto-generados + invalidate cache + re-genera)
 // ============================================================
 
-export async function regenerateClassroomMap(classroomId: string): Promise<GenerateMapResult> {
+export async function regenerateClassroomMap(classroomId: string, moduleCount?: number | null): Promise<GenerateMapResult> {
   const { supabase, user } = await requireUser();
 
   const { data: classroom } = await supabase
@@ -104,7 +104,7 @@ export async function regenerateClassroomMap(classroomId: string): Promise<Gener
   } as any);
 
   // 3. Re-generar
-  return generateClassroomMap(classroomId);
+  return generateClassroomMap(classroomId, moduleCount);
 }
 
 // ============================================================

@@ -1,7 +1,7 @@
 // Edge Function: generate-classroom-map
 // Fase 11.D · Stud.ia · Clases con IA
 //
-// Recibe { classroom_id, dry_run? }. Lee chunks + topics_detected + classroom info
+// Recibe { classroom_id, module_count?, dry_run? }. module_count (1-50) fija cuantos modulos; sin el, 5-12. Lee chunks + topics_detected + classroom info
 // + la configuracion de IA de la clase (classroom_ai_config: objetivos, temas a
 // enfatizar/evitar, nivel de lenguaje...). Con dry_run:true devuelve el prompt
 // que se le enviaria a Gemini SIN llamarlo ni insertar modulos (para verificar).
@@ -21,6 +21,7 @@
 import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { buildMapPrompt } from './mapPrompt.ts';
+import { parseModuleCount, spreadSamples, zigzagPosition } from './mapPrompt.ts';
 import { generateContent } from '../_shared/geminiModels.ts';
 
 
@@ -32,6 +33,7 @@ const corsHeaders = {
 
 interface RequestBody {
   classroom_id: string;
+  module_count?: number;
   // Solo construye el prompt y lo devuelve; no llama a Gemini ni escribe en la base.
   dry_run?: boolean;
 }
@@ -91,7 +93,8 @@ Deno.serve(async (req: Request) => {
     .from('teaching_materials')
     .select('id, filename, topics_detected, estimated_difficulty, extracted_text_preview')
     .eq('classroom_id', classroom.id)
-    .eq('processing_status', 'completed');
+    .eq('processing_status', 'completed')
+    .order('created_at', { ascending: true });
 
   if (!materials || materials.length === 0) {
     return jsonResponse(
@@ -117,6 +120,16 @@ Deno.serve(async (req: Request) => {
     .maybeSingle();
   if (cfgErr) console.error('[MAP_CONFIG_READ_FAILED]', cfgErr.message);
 
+  // 2c. Extractos repartidos por todo el material (el preview de 500 caracteres no alcanza para repartir modulos). Si falla, quedan los previews.
+  const withChunks: { filename: string; chunks: string[] }[] = [];
+  for (const m of materials) {
+    const { data: rows, error: chunkErr } = await admin.from('material_chunks').select('content').eq('material_id', m.id).order('chunk_index', { ascending: true });
+    if (chunkErr) console.error('[MAP_CHUNKS_READ_FAILED]', chunkErr.message);
+    withChunks.push({ filename: m.filename, chunks: (rows ?? []).map((r: { content: string }) => r.content) });
+  }
+  const moduleCount = parseModuleCount(body.module_count);
+  const SAMPLE_BUDGET = 60000;
+
   // 3. Llamar a Map Designer
   const prompt = buildMapPrompt({
     classroomName: classroom.name,
@@ -124,7 +137,8 @@ Deno.serve(async (req: Request) => {
     gradeLevel: classroom.grade_level ?? 'sin grado',
     description: classroom.description ?? '',
     topics: Array.from(allTopics),
-    samples: samples.join('\n\n').slice(0, 20000),
+    samples: spreadSamples(withChunks, SAMPLE_BUDGET) || samples.join('\n\n').slice(0, 20000),
+    moduleCount,
     config: aiConfig,
   });
 
@@ -146,7 +160,7 @@ Deno.serve(async (req: Request) => {
     return jsonResponse({ ok: false, error: 'El servicio de IA no respondió. Espera un minuto y vuelve a generar el mapa.' });
   }
 
-  if (!designerResult.modules || designerResult.modules.length < 3) {
+  if (!designerResult.modules || designerResult.modules.length < Math.min(3, moduleCount ?? 3)) {
     return jsonResponse(
       { ok: false, error: 'Map Designer devolvió menos de 3 módulos. Revisar material.' },
       500
@@ -155,7 +169,14 @@ Deno.serve(async (req: Request) => {
 
   // 4. Validar y clamp valores
   const sourceMaterialIds = materials.map((m) => m.id);
-  const cleanModules = designerResult.modules.map((m) => clampModule(m));
+  const cleanModules = designerResult.modules.slice(0, moduleCount ?? undefined).map((m) => clampModule(m));
+  if (cleanModules.length > 12) {
+    cleanModules.forEach((m, i) => {
+      const p = zigzagPosition(i, cleanModules.length);
+      m.map_position_x = p.x;
+      m.map_position_y = p.y;
+    });
+  }
 
   // 5. Primera pass: INSERT módulos sin prerequisites
   const inserts = cleanModules.map((m, idx) => ({

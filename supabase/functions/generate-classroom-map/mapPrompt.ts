@@ -101,6 +101,36 @@ export function buildMapConfigSection(cfg: MapConfig | null | undefined): string
   return `CONFIGURACIÓN DEL PROFESOR PARA ESTA CLASE (tiene prioridad sobre tus supuestos y sobre el material cuando haya conflicto):\n${lines.join('\n')}\n\n`;
 }
 
+export const MAX_MAP_MODULES = 50;
+
+/** Numero de modulos pedido por el profesor (1 a 50). null = que la IA decida (5 a 12). */
+export function parseModuleCount(v: unknown): number | null {
+  return typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= MAX_MAP_MODULES ? v : null;
+}
+
+/**
+ * Extractos repartidos por TODO el material (no solo el comienzo): cada material recibe una parte igual del presupuesto, tomada de fragmentos separados entre si.
+ * `materials` va en el orden en que se subieron.
+ */
+export function spreadSamples(materials: readonly { filename: string; chunks: readonly string[] }[], budget: number): string {
+  const withText = materials.filter((m) => m.chunks.length > 0);
+  if (withText.length === 0) return '';
+  const each = Math.floor(budget / withText.length);
+  return withText
+    .map((m) => {
+      const take = Math.max(1, Math.min(m.chunks.length, Math.ceil(each / 600)));
+      const size = Math.floor(each / take);
+      const picked = Array.from({ length: take }, (_, i) => m.chunks[Math.floor((i * m.chunks.length) / take)].slice(0, size));
+      return `[${m.filename}]\n${picked.join('\n…\n')}`;
+    })
+    .join('\n\n');
+}
+
+/** Con mas de 12 modulos las posiciones de la IA se enciman: se reparten en zigzag dentro del lienzo. */
+export function zigzagPosition(index: number, total: number): { x: number; y: number } {
+  return { x: [250, 500, 750, 500][index % 4], y: Math.round(50 + (index * 1450) / Math.max(1, total - 1)) };
+}
+
 export interface MapPromptInput {
   classroomName: string;
   subjectArea: string;
@@ -109,11 +139,20 @@ export interface MapPromptInput {
   topics: string[];
   samples: string;
   config?: MapConfig | null;
+  moduleCount?: number | null;
 }
 
 export function buildMapPrompt(input: MapPromptInput): string {
+  const n = parseModuleCount(input.moduleCount);
+  const howMany = n ? `exactamente ${n} módulos` : '5-12 módulos';
+  const countRules = n
+    ? `- EXACTAMENTE ${n} módulos, ni uno más ni uno menos
+- Entre todos cubren TODO el material, siguiendo el orden en que aparece; reparte de forma pareja (más módulos en lo más extenso)
+- Cada módulo trata un subtema CONCRETO y distinto de los demás: nada de módulos solapados, de relleno ni de repaso repetido
+- topic_keywords: usa términos propios de ese subtema que aparezcan en el material, para que no se confundan con los de otro módulo`
+    : '- 5 a 12 módulos';
   return `Eres un diseñador de currículum experto. Tu tarea: diseñar un MAPA DE APRENDIZAJE
-para esta clase, dividido en 5-12 módulos secuenciales con dificultad progresiva.
+para esta clase, dividido en ${howMany} secuenciales con dificultad progresiva.
 
 CLASE:
 - Nombre: ${input.classroomName}
@@ -130,7 +169,7 @@ ${input.samples}
 """
 
 REGLAS:
-- 5 a 12 módulos
+${countRules}
 - Dificultad creciente (el primer módulo debe ser difficulty_level 1-3, el último 7-10)
 - El primer módulo NO debe tener prerequisites_indices (debe estar vacío [])
 - Cada módulo posterior puede listar índices (0-based) de módulos que deben completarse antes
