@@ -6,6 +6,9 @@ import {
   buildMapConfigSection,
   MAP_CONFIG_FIELDS,
   MAP_CONFIG_NOT_APPLICABLE,
+  parseModuleCount,
+  spreadSamples,
+  zigzagPosition,
 } from '../../../supabase/functions/generate-classroom-map/mapPrompt';
 
 const BASE = {
@@ -102,6 +105,38 @@ describe('buildMapPrompt: sin configuracion, igual que antes', () => {
 
   it('las lineas vacias de la configuracion no aparecen', () => {
     expect(buildMapConfigSection({ topics_avoid: 'guerras', topics_emphasize: '' })).not.toContain('ENFATIZAR');
+  });
+});
+
+describe('numero de modulos elegido por el profesor', () => {
+  it('acepta de 1 a 50 y lo demas queda en automatico', () => {
+    expect([1, 21, 50].map(parseModuleCount)).toEqual([1, 21, 50]);
+    for (const v of [0, 51, 2.5, '7', null, undefined]) expect(parseModuleCount(v)).toBeNull();
+  });
+
+  it('pide exactamente esos modulos, sin solaparse, y deja de decir 5 a 12', () => {
+    const p = buildMapPrompt({ ...BASE, moduleCount: 21 });
+    expect(p).toContain('EXACTAMENTE 21 módulos');
+    expect(p).toContain('nada de módulos solapados');
+    expect(p).not.toContain('5 a 12');
+    expect(p).not.toContain('5-12');
+  });
+
+  it('los extractos recorren todo cada material sin pasar mucho del presupuesto', () => {
+    const chunks = Array.from({ length: 20 }, (_, i) => `parte${i} ` + 'x'.repeat(2000));
+    const s = spreadSamples([{ filename: 'a.md', chunks }, { filename: 'b.md', chunks }, { filename: 'vacio.md', chunks: [] }], 12000);
+    expect(s).toContain('[b.md]');
+    expect(s).toContain('parte18');
+    expect(s).not.toContain('vacio');
+    expect(s.length).toBeLessThan(13000);
+    expect(spreadSamples([], 12000)).toBe('');
+  });
+
+  it('con 50 modulos las posiciones caben en el lienzo y no se repiten', () => {
+    const all = Array.from({ length: 50 }, (_, i) => zigzagPosition(i, 50));
+    expect(all[0].y).toBe(50);
+    expect(all[49].y).toBe(1500);
+    expect(new Set(all.map((p) => p.y)).size).toBe(50);
   });
 });
 

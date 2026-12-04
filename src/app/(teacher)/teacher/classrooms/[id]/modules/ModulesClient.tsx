@@ -34,24 +34,41 @@ export default function ModulesClient({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
+  const [count, setCount] = useState('');
+
+  // Vacio = automatico. Devuelve undefined si lo escrito no vale.
+  function wanted(): number | null | undefined {
+    if (!count.trim()) return null;
+    const n = Number(count);
+    return Number.isInteger(n) && n >= 1 && n <= 50 ? n : undefined;
+  }
+
+  function summary(verb: string, created: number | undefined, asked: number | null) {
+    return `${verb}: ${created} módulos.${asked && created !== asked ? ` Pediste ${asked}: revisa la lista.` : ''}`;
+  }
+
   const autoModules = modules.filter((m) => (m as any).auto_generated);
   const hasMap = autoModules.length > 0;
 
   async function handleGenerate() {
+    const n = wanted();
+    if (n === undefined) return setError('El número de módulos debe ser un entero entre 1 y 50.');
     setGenerating(true);
     setError(null);
     setSuccess(null);
-    const r = await generateClassroomMap(classroomId);
+    const r = await generateClassroomMap(classroomId, n);
     setGenerating(false);
     if (!r.ok) {
       setError(r.error ?? 'Error.');
     } else {
-      setSuccess(`Mapa generado: ${r.modulesCreated} módulos.`);
+      setSuccess(summary('Mapa generado', r.modulesCreated, n));
       router.refresh();
     }
   }
 
   async function handleRegenerate() {
+    const n = wanted();
+    if (n === undefined) return setError('El número de módulos debe ser un entero entre 1 y 50.');
     if (
       !confirm(
         '¿Regenerar el mapa? Esto BORRARÁ los módulos auto-generados existentes y el progreso de los estudiantes en ellos. Las preguntas en cache se invalidarán.'
@@ -61,12 +78,12 @@ export default function ModulesClient({
     setGenerating(true);
     setError(null);
     setSuccess(null);
-    const r = await regenerateClassroomMap(classroomId);
+    const r = await regenerateClassroomMap(classroomId, n);
     setGenerating(false);
     if (!r.ok) {
       setError(r.error ?? 'Error.');
     } else {
-      setSuccess(`Mapa regenerado: ${r.modulesCreated} módulos.`);
+      setSuccess(summary('Mapa regenerado', r.modulesCreated, n));
       router.refresh();
     }
   }
@@ -88,7 +105,21 @@ export default function ModulesClient({
               : 'Sube material en la pestaña "Materiales" y luego genera el mapa con un click.'}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 items-end flex-wrap">
+          <label className="flex flex-col gap-1 text-xs text-fg-muted">
+            Número de módulos (1-50)
+            <input
+              type="number"
+              min={1}
+              max={50}
+              inputMode="numeric"
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              placeholder="Automático"
+              disabled={generating}
+              className="w-40 px-3 py-2 rounded-xl text-sm bg-surface-2 border border-line-strong text-fg"
+            />
+          </label>
           {hasMap ? (
             <button
               onClick={handleRegenerate}
