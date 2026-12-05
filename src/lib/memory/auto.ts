@@ -2,6 +2,7 @@
 // final exige el due_at que se reclamo: asi no se pierde el trabajo pendiente.
 import type { ModelCaller } from './extract';
 import { claimMemory, runMemoryBuild } from './build';
+import { contributeToGlobal } from './global';
 
 export const MAX_ATTEMPTS = 5;
 const LEASE_MS = 15 * 60_000;
@@ -32,6 +33,7 @@ export async function buildQueuedClass(admin: any, item: QueueItem, call: ModelC
     await runMemoryBuild(admin, item.classroomId, call, { now });
     const { data } = await admin.from('class_memory').select('status, stats').eq('classroom_id', item.classroomId).maybeSingle();
     done = data?.status === 'ready' && !data.stats?.incomplete;
+    await contributeToGlobal(admin, item.classroomId);
   }
   const queue = admin.from('class_memory_queue');
   const write = done ? queue.delete() : queue.update({ due_at: new Date(now() + RETRY_MS).toISOString() });

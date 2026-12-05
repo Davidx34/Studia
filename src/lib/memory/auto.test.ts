@@ -8,6 +8,8 @@ vi.mock('./build', () => ({
   },
 }));
 
+vi.mock('./global', () => ({ contributeToGlobal: async () => {} }));
+
 import { buildQueuedClass, takeDueClass } from './auto';
 import { isMachineApi } from '../auth/routes';
 

@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from 'react';
 import { Globe } from 'lucide-react';
+import { GLOBAL_MEMORY_NOTICE } from '@/lib/memory/globalNotice';
 import { saveBenchmarkProfile } from '@/lib/actions/benchmark';
 import { AGE_BANDS, CONSENT_TEXT, LEVELS, SUBJECTS, typeLabel, type BenchmarkRow } from '@/lib/aiLearning/benchmark';
 
@@ -39,10 +40,10 @@ export default function GlobalClient({ classroomId, profile, rows }: { classroom
           <Globe className="w-5 h-5 text-accent-text" aria-hidden />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-fg">Memoria global anónima</h2>
+          <h2 className="text-lg font-semibold text-fg">Memoria global</h2>
+          <p className="text-sm text-fg mt-0.5">{GLOBAL_MEMORY_NOTICE}</p>
           <p className="text-sm text-fg-muted mt-0.5">
-            Si quieres, esta clase aporta estadísticas agregadas y anónimas para que todos los profesores tengan una referencia de cuánto suelen acertar los estudiantes en cada tipo de pregunta. Es opcional, está
-            apagado por defecto y puedes revocarlo cuando quieras. La referencia nunca reemplaza los datos de tu propia clase.
+            Aparte, la comparación por materia y nivel de abajo sí es opcional: si la activas, ves cuánto suelen acertar en clases como la tuya. Está apagada por defecto y puedes revocarla cuando quieras. La referencia nunca reemplaza los datos de tu propia clase.
           </p>
         </div>
       </div>
@@ -94,7 +95,7 @@ export default function GlobalClient({ classroomId, profile, rows }: { classroom
             </label>
             <div className="flex flex-wrap gap-2">
               <button type="button" disabled={busy || !complete || !agree} onClick={() => save(true, 'Listo: esta clase ya aporta de forma anónima.')} className="px-4 py-2 rounded-xl bg-accent text-on-accent text-sm font-medium disabled:opacity-50">
-                {busy ? 'Guardando…' : 'Aportar a la memoria global'}
+                {busy ? 'Guardando…' : 'Activar la comparación'}
               </button>
               <button type="button" disabled={busy || !complete} onClick={() => save(false, 'Tipo de clase guardado (sin compartir).')} className="px-4 py-2 rounded-xl border border-line text-sm text-fg disabled:opacity-50">
                 Guardar sin compartir
