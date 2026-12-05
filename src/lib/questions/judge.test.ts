@@ -615,9 +615,63 @@ describe('segunda opinion del juez (consenso)', () => {
   it('la segunda opinion no responde: las que pasaron van a REVISION humana, no se aprueban por omision', async () => {
     conGroq();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.stubEnv('JUDGE_SECOND_GEMINI', '0');
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
     const out = await applyConsensus([q('a')], [pass], 'material');
     expect(out[0]).toMatchObject({ verdict: 'review' });
     expect(out[0]!.reason).toMatch(/segunda opinion/i);
+  });
+});
+
+describe('respaldo de la segunda opinion con otro modelo de Gemini', () => {
+  const q = (t: string) => ({ id: t, type: 'true_false', q: `pregunta ${t}`, ok: true });
+  const pass = { verdict: 'pass' as const, reason: 'bien' };
+  const responde = (verdict: string) => async (url: unknown) =>
+    String(url).includes('groq') ? new Response('{}', { status: 429 }) : new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify({ verdicts: [{ index: 1, verdict, reason: 'revisado' }] }) }] } }] }), { status: 200 });
+  const preparar = () => {
+    resetQuotaBreaker();
+    vi.stubEnv('JUDGE_SECOND_GEMINI', '');
+    vi.stubEnv('GEMINI_API_KEY', 'k');
+    vi.stubEnv('GROQ_API_KEY', 'g');
+    vi.stubEnv('AI_CHAIN_JUDGE', 'groq:openai/gpt-oss-120b');
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+  };
+
+  it('si los otros proveedores fallan, opina un Gemini lite: coincide y se mantiene el pass', async () => {
+    preparar();
+    const f = vi.fn(responde('pass'));
+    vi.stubGlobal('fetch', f);
+    expect(await applyConsensus([q('a')], [pass], 'material')).toEqual([pass]);
+    expect(f.mock.calls.some((c) => String(c[0]).includes('gemini-3.5-flash-lite'))).toBe(true);
+  });
+
+  it('si discrepa, va a revision humana con su motivo', async () => {
+    preparar();
+    vi.stubGlobal('fetch', vi.fn(responde('fail')));
+    const out = await applyConsensus([q('a')], [pass], 'material');
+    expect(out[0]).toMatchObject({ verdict: 'review' });
+    expect(out[0]!.reason).toMatch(/gemini-3\.5-flash-lite\) no coincide/);
+  });
+});
+
+describe('el juez lee todo el material del generador', () => {
+  it('su limite es el mismo del contexto RAG y no queda ningun recorte fijo menor', async () => {
+    const fs = await import('fs');
+    const read = (f: string) => fs.readFileSync(`src/lib/questions/${f}`, 'utf8');
+    const limit = (src: string, name: string) => Number(src.match(new RegExp(`export const ${name} = (\d+);`))?.[1]);
+    const judge = read('judge.ts');
+    expect(limit(judge, 'JUDGE_SOURCE_LIMIT')).toBe(limit(read('cohereGeneration.ts'), 'RAG_CONTEXT_CHAR_LIMIT'));
+    expect(judge.match(/\.substring\(0, JUDGE_SOURCE_LIMIT\)/g)).toHaveLength(2);
+    expect(judge).not.toMatch(/sourceMaterial \|\| ''\)\.substring\(0, \d/);
+  });
+});
+
+describe('las tarjetas llegan al juez con el nombre del formato', () => {
+  it('game_data.pairs se muestra como flash_pairs; en otros minijuegos no se toca nada', async () => {
+    const { questionToText } = await import('./judge');
+    const flash = questionToText({ type: 'flashcard_rapida', game_type: 'flashcard_rapida', q: 'Pares', game_data: { pairs: [{ id: 1 }], pedagogical_feedback: 'x' } });
+    expect(flash).toContain('"flash_pairs":[{"id":1}]');
+    expect(flash).not.toContain('"pairs"');
+    expect(questionToText({ type: 'impostor_cognitivo', q: 'x', game_data: { statements: [] } })).toContain('{"statements":[]}');
   });
 });

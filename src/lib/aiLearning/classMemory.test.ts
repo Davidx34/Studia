@@ -65,9 +65,9 @@ describe('carga de memorias', () => {
     const b = await loadClassMemoryBlock(dbConNotas([{ text: 'Usamos pesos colombianos' }]), 'c', { derived: false });
     expect(b).toContain('pesos colombianos');
   });
-  it('CLASS_MEMORY esta apagado por defecto', () => {
-    expect(classMemoryDerivedEnabled({})).toBe(false);
-    expect(classMemoryDerivedEnabled({ CLASS_MEMORY: 'on' })).toBe(true);
+  it('las memorias derivadas estan encendidas; CLASS_MEMORY=off las apaga', () => {
+    expect(classMemoryDerivedEnabled({})).toBe(true);
+    expect(classMemoryDerivedEnabled({ CLASS_MEMORY: 'off' })).toBe(false);
   });
 });
 

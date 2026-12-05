@@ -109,7 +109,7 @@ export async function regenerateModulePool(
   const closedConcepts = await getOrCreateModuleConcepts(supabase, moduleId, moduleRow.title);
   const conceptBlock = conceptTaxonomyPromptBlock(closedConcepts);
   // Reglas de estilo activas de la clase (fase 3 de «IA que aprende»). Corre como el profesor dueno: la RLS de ai_playbooks se lo permite.
-  const playbookBlock = await loadStyleAndMemoryBlock(supabase, moduleRow.classroom_id);
+  const playbookBlock = await loadStyleAndMemoryBlock(supabase, moduleRow.classroom_id, moduleId);
 
   // Lo que ya preguntan los OTROS modulos de la clase: se le dice a la IA y despues se descarta lo que aun asi repita.
   const sibling = await loadSiblingQuestions(supabase, supabase, moduleRow.classroom_id, moduleId);
@@ -206,7 +206,8 @@ export async function regenerateModulePool(
 
   // Solo 'replace' borra el pool existente; 'fill' agrega a lo que ya hay.
   if (mode === 'replace') {
-    const { error: deleteError } = await supabase.from('lesson_questions').delete().eq('module_id', moduleId);
+    // Los rechazos del PROFESOR no se borran al regenerar: son la memoria de correcciones (ya estan fuera de circulacion: rejected + is_backup).
+    const { error: deleteError } = await supabase.from('lesson_questions').delete().eq('module_id', moduleId).or('reviewed_by.is.null,reviewed_by.neq.teacher,review_status.neq.rejected');
     if (deleteError) return { ok: false, error: deleteError.message };
   }
 

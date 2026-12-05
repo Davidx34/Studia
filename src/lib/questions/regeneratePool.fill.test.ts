@@ -55,10 +55,13 @@ function fakeSupabase(existing: { is_backup: boolean; review_status: string }[],
           return { eq: async () => ({ data: existing.map((row) => Object.fromEntries(Object.entries(row).filter(([k]) => wanted.includes(k)))), error: null }) };
         },
         delete: () => ({
-          eq: async () => {
-            log.deletes++;
-            return { error: null };
-          },
+          eq: () => ({
+            or: async (filter: string) => {
+              expect(filter).toBe('reviewed_by.is.null,reviewed_by.neq.teacher,review_status.neq.rejected'); // los rechazos del profesor se conservan
+              log.deletes++;
+              return { error: null };
+            },
+          }),
         }),
         insert: async (rows: any[]) => {
           log.inserted.push(...rows);

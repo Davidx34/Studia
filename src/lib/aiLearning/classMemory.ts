@@ -3,7 +3,9 @@
 //  2. ERRORES COMUNES POR CONCEPTO: derivados de los motivos de rechazo de lesson_questions (no se guardan aparte). Solo cuentan errores atribuibles al GENERADOR.
 //  3. EJEMPLOS APROBADOS: preguntas que el PROFESOR aprobo, como referencia de calidad por concepto.
 // Las notas son decision explicita del profesor, asi que no necesitan permiso extra. (2) y (3) son automaticas y su efecto NO esta medido (los experimentos A/B del juez estaban en el techo):
-// quedan APAGADAS hasta que el auditor estricto muestre mejora (CLASS_MEMORY=on). Todo es texto que entra a un prompt: se limpia y se acota.
+// quedaban apagadas hasta medirlas; el dueño pidio el 2026-12-05 que todo lo aprendido llegue al generador, asi que estan ENCENDIDAS (CLASS_MEMORY=off las apaga). Su efecto sigue SIN medir.
+// Ademas, las correcciones se recuperan por modulo (corrections.ts). Todo es texto que entra a un prompt: se limpia y se acota.
+import { loadCorrectionsBlock } from './corrections';
 import { CATEGORIES, classifyReason, isFormValidatorReason, type ErrorCategory } from './errorTaxonomy';
 
 export const MAX_NOTES = 15;
@@ -15,7 +17,7 @@ export const MIN_CONCEPT_ERRORS = 3; // con menos casos de un mismo error en un 
 export const MAX_CONCEPT_HINTS = 4;
 export const MAX_EXEMPLARS = 3;
 
-export const classMemoryDerivedEnabled = (env: Record<string, string | undefined> = process.env): boolean => env.CLASS_MEMORY?.trim().toLowerCase() === 'on';
+export const classMemoryDerivedEnabled = (env: Record<string, string | undefined> = process.env): boolean => env.CLASS_MEMORY?.trim().toLowerCase() !== 'off';
 
 // Texto que va DENTRO de un prompt: sin saltos de linea ni marcadores que imiten instrucciones del sistema.
 const clean = (s: unknown, max: number): string =>
@@ -112,7 +114,7 @@ type DbLike = { from: (t: string) => any };
 
 /**
  * Lee las memorias de la clase y arma su bloque. `db` debe poder leer ai_class_notes (el profesor dueno por RLS, o la llave de servidor). Nunca lanza: ante cualquier fallo
- * devuelve '' y la generacion sigue como siempre. Los derivados solo se leen con CLASS_MEMORY=on.
+ * devuelve '' y la generacion sigue como siempre. Los derivados no se leen con CLASS_MEMORY=off.
  */
 export async function loadClassMemoryBlock(db: DbLike | null, classroomId: string, opts: { derived?: boolean } = {}): Promise<string> {
   if (!db) return '';
@@ -142,8 +144,8 @@ export async function loadClassMemoryBlock(db: DbLike | null, classroomId: strin
 }
 
 /** Cuaderno de estilo activo + memorias de la clase, en un solo bloque para el prompt de generacion. Nunca lanza. */
-export async function loadStyleAndMemoryBlock(db: DbLike | null, classroomId: string): Promise<string> {
+export async function loadStyleAndMemoryBlock(db: DbLike | null, classroomId: string, moduleId?: string): Promise<string> {
   const { loadActivePlaybookBlock } = await import('./playbook');
-  const [pb, mem] = await Promise.all([loadActivePlaybookBlock(db, classroomId), loadClassMemoryBlock(db, classroomId)]);
-  return [pb, mem].filter(Boolean).join('\n\n');
+  const [pb, mem, fixes] = await Promise.all([loadActivePlaybookBlock(db, classroomId), loadClassMemoryBlock(db, classroomId), loadCorrectionsBlock(db, classroomId, moduleId)]);
+  return [pb, mem, fixes].filter(Boolean).join('\n\n');
 }

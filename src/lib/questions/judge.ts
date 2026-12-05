@@ -105,6 +105,10 @@ export const rubricFor = (c: JudgeCriterion = judgeCriterion(), env: Record<stri
 export const sourceHeader = (c: JudgeCriterion = judgeCriterion()): string =>
   c === 'material' ? 'MATERIAL FUENTE:' : 'MATERIAL DE REFERENCIA DEL CURSO (puede no contener todo lo que la pregunta evalua):';
 
+// El juez debe leer TODO lo que leyo el generador (RAG_CONTEXT_CHAR_LIMIT; judge.test.ts comprueba que coinciden). Cortaba a 6000 (lote) y 4000 (una sola) y daba por
+// inexistentes datos que si estaban en el material (prueba del 2026-12-04: lineas del tiempo y afirmaciones correctas rechazadas).
+export const JUDGE_SOURCE_LIMIT = 16000;
+
 export function questionToText(q: any): string {
   const parts = [`Tipo: ${q.type}`, `Pregunta: ${q.q}`];
   if (q.opts) parts.push(`Opciones: ${JSON.stringify(q.opts)}`);
@@ -124,7 +128,10 @@ export function questionToText(q: any): string {
   // `Tipo: cuarto_crisis / Pregunta: "Resuelve la crisis"` y nada mas -- era
   // ciego al 100% del contenido que debia evaluar, asi que no filtraba nada y
   // toda la basura llegaba al profesor para que la rechazara a mano.
-  if (q.game_data) parts.push(`Datos del minijuego (${q.game_type ?? q.type}): ${JSON.stringify(q.game_data)}`);
+  // Las tarjetas se generan como `flash_pairs` y se guardan como `game_data.pairs`: se le muestran al juez con el nombre del formato, o rechaza por «clave equivocada» preguntas correctas (4 de 5 el 2026-12-05).
+  const { pairs: flash, ...rest } = (q.game_type ?? q.type) === 'flashcard_rapida' && q.game_data?.pairs ? q.game_data : { pairs: undefined };
+  const gameData = flash ? { flash_pairs: flash, ...rest } : q.game_data;
+  if (q.game_data) parts.push(`Datos del minijuego (${q.game_type ?? q.type}): ${JSON.stringify(gameData)}`);
 
   if (q.exp) parts.push(`Explicacion: ${q.exp}`);
   return parts.join('\n');
@@ -162,7 +169,7 @@ export function questionToText(q: any): string {
 // que nadie pudiera saber por que.
 type GeminiFailure = 'quota_daily' | 'rate_limited' | 'server' | 'bad_request' | 'no_key';
 type GeminiCall =
-  | { ok: true; text: string }
+  | { ok: true; text: string; model: string }
   | { ok: false; reason: GeminiFailure; status?: number };
 
 // Un 429 de Gemini puede ser un limite por minuto (reintentar tras esperar SI
@@ -198,7 +205,7 @@ export function backoffMs(attempt: number): number {
 
 // Llama a Gemini por geminiGenerate (src/lib/ai/geminiDirect.ts): prueba el modelo del juez y, si no esta disponible (404), sin cuota o
 // saturado, los modelos de respaldo, antes de rendirse. Aqui solo se traduce su resultado a las causas que entiende judgeBatch.
-async function callGemini(prompt: string, retries: number): Promise<GeminiCall> {
+async function callGemini(prompt: string, retries: number, models?: string[]): Promise<GeminiCall> {
   if (!process.env.GEMINI_API_KEY) return { ok: false, reason: 'no_key' };
   if (quotaBreakerOpen()) return { ok: false, reason: 'quota_daily' };
 
@@ -208,8 +215,9 @@ async function callGemini(prompt: string, retries: number): Promise<GeminiCall> 
     generationConfig: { temperature: 0, responseMimeType: 'application/json' },
     thinking: 'default', // el juez conserva el "pensar" por defecto del modelo (no se cambio al introducir el respaldo)
     retries,
+    models,
   });
-  if (r.ok) return { ok: true, text: r.text };
+  if (r.ok) return { ok: true, text: r.text, model: r.model };
 
   switch (r.reason) {
     case 'quota_daily':
@@ -240,7 +248,7 @@ export async function judgeQuestion(question: any, sourceMaterial: string, retri
 Responde SOLO con JSON: {"verdict":"pass|fail|review","reason":"una frase corta explicando el motivo"}
 
 ${sourceHeader(criterio)}
-${(sourceMaterial || '').substring(0, 4000)}
+${(sourceMaterial || '').substring(0, JUDGE_SOURCE_LIMIT)}
 
 PREGUNTA A EVALUAR:
 ${questionToText(question)}`;
@@ -323,7 +331,7 @@ Vas a evaluar VARIAS preguntas en una sola pasada. Da un veredicto independiente
 Responde SOLO con JSON: {"verdicts":[{"index":1,"verdict":"pass|fail|review","reason":"una frase corta"}, ...]} -- un objeto por cada pregunta, en el mismo orden, con "index" igual al numero de PREGUNTA (1-based). Debe haber EXACTAMENTE ${batch.length} objetos en el array.
 
 ${sourceHeader(criterio)}
-${(sourceMaterial || '').substring(0, 6000)}
+${(sourceMaterial || '').substring(0, JUDGE_SOURCE_LIMIT)}
 
 ${numbered}`;
 }
@@ -396,7 +404,10 @@ async function judgeBatch(batch: any[], sourceMaterial: string): Promise<(JudgeR
 
   if (call.ok) {
     const parsed = parseBatchResponse(call.text, n);
-    if (parsed) return parsed;
+    if (parsed) {
+      parsed.forEach((v) => v && servedBy.set(v, call.model));
+      return parsed;
+    }
     console.warn(`[judgeBatch] lote de ${n}: respuesta ilegible, cayendo a evaluacion individual (fallback)`);
     return Promise.all(batch.map((q) => judgeQuestion(q, sourceMaterial)));
   }
@@ -427,6 +438,21 @@ async function judgeBatch(batch: any[], sourceMaterial: string): Promise<(JudgeR
 // proveedor distinto de Gemini configurado (no hay con quien contrastar).
 export const consensusEnabled = (env: Record<string, string | undefined> = process.env): boolean => env.JUDGE_CONSENSUS?.trim() !== '0';
 
+// RESPALDO de la segunda opinion (decision del dueño, 2026-12-05): los proveedores gratuitos de otra familia se agotan por minuto y todo el lote acababa en revision humana (29 de 42 preguntas en la
+// prueba del 2026-12-04). Si ninguno responde, opina OTRO modelo de Gemini, distinto del que juzgo primero. Es menos independiente (misma familia): se apaga con JUDGE_SECOND_GEMINI=0.
+const SECOND_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+const servedBy = new WeakMap<JudgeResult, string>(); // que modelo de Gemini dio cada veredicto del primer juez
+
+async function secondOpinionGemini(prompt: string, count: number, firstModels: Set<string>): Promise<{ value: (JudgeResult | null)[]; model: string } | null> {
+  if (process.env.JUDGE_SECOND_GEMINI?.trim() === '0') return null;
+  const models = SECOND_GEMINI_MODELS.filter((m) => !firstModels.has(m));
+  if (models.length === 0) return null;
+  const call = await callGemini(prompt, 2, models);
+  if (!call.ok || firstModels.has(call.model)) return null;
+  const parsed = parseBatchResponse(call.text, count);
+  return parsed ? { value: parsed, model: call.model } : null;
+}
+
 export async function applyConsensus(batch: any[], verdicts: (JudgeResult | null)[], sourceMaterial: string): Promise<(JudgeResult | null)[]> {
   const passIdx = verdicts.map((v, i) => (v?.verdict === 'pass' ? i : -1)).filter((i) => i >= 0);
   if (passIdx.length === 0) return verdicts;
@@ -444,16 +470,21 @@ export async function applyConsensus(batch: any[], verdicts: (JudgeResult | null
       return parsed ? { value: parsed, quality: 1 } : null;
     },
   });
-  if (!r.ok) console.warn(`[JUDGE_CONSENSUS] no hubo segunda opinion para ${subset.length} pregunta(s) (${r.reason}): van a revision humana`);
+  let opinion: { value: (JudgeResult | null)[]; model: string } | null = r.ok ? { value: r.value, model: r.model } : null;
+  if (!r.ok) {
+    const firstModels = new Set(passIdx.map((i) => servedBy.get(verdicts[i]!)).filter((m): m is string => !!m));
+    opinion = await secondOpinionGemini(buildBatchPrompt(subset, sourceMaterial), subset.length, firstModels);
+    console.warn(`[JUDGE_CONSENSUS] los otros proveedores no respondieron (${r.reason}): ${opinion ? `opina ${opinion.model}` : `${subset.length} pregunta(s) van a revision humana`}. Intentos: ${describeAttempts(r.attempts)}`);
+  }
 
   const out = [...verdicts];
   passIdx.forEach((batchIdx, k) => {
-    const second = r.ok ? r.value[k] : null;
+    const second = opinion ? opinion.value[k] : null;
     if (second?.verdict === 'pass') return; // coinciden: se mantiene el pass
     out[batchIdx] = {
       verdict: 'review',
       reason: second
-        ? `Segundo juez (${r.ok ? r.model : '?'}) no coincide (${second.verdict}): ${second.reason}`.slice(0, 500)
+        ? `Segundo juez (${opinion?.model ?? '?'}) no coincide (${second.verdict}): ${second.reason}`.slice(0, 500)
         : 'No se pudo obtener una segunda opinion: un humano debe confirmar esta pregunta.',
     };
   });
