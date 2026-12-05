@@ -61,13 +61,26 @@ function identicalText(a: string, b: string): number {
 // Dos ejercicios con cifras distintas («si el precio es 2» / «si es 5») son ejercicios distintos aunque el resto del texto coincida.
 const numbersIn = (s: string): string => (s.replace(/−/g, '-').match(/-?\d+(?:[.,]\d+)?/g) ?? []).sort().join(' ');
 
+// «Segun la Ley 115 de 1994» no es un dato del ejercicio: si SOLO una de las dos cita la norma, esas cifras no las distinguen. Si las dos citan, si cuentan (articulo 11 no es el 12).
+const CITATION = /\b(?:ley|decreto|resoluci[oó]n|art[ií]culo|art\.)\s+\d+(?:\s+de\s+\d{4})?/gi;
+
+function differentNumbers(a: string, b: string): boolean {
+  const citesA = a.search(CITATION) >= 0;
+  const citesB = b.search(CITATION) >= 0;
+  const strip = citesA !== citesB;
+  return numbersIn(strip ? a.replace(CITATION, ' ') : a) !== numbersIn(strip ? b.replace(CITATION, ' ') : b);
+}
+
+// «Aproximadamente 6 °C» y «6 °C» son la misma respuesta.
+const APPROX = /^\s*(?:aproximadamente|aprox\.?|alrededor de|cerca de|unos|unas)\s+|\s+aproximadamente\s*(?=\.?\s*$)/gi;
+
 /** true/false si se puede comparar; null si alguna respuesta no se conoce. «Esta explicada por la convexidad» y «convexidad» cuentan como la misma. */
 export function sameAnswer(a: Repeatable, b: Repeatable): boolean | null {
   const x = answerText(a);
   const y = answerText(b);
   if (!comparable(x) || !comparable(y)) return null;
   // Respuestas con cifras o formulas: solo vale la igualdad exacta (comparable() borra el menos y haria iguales 1 y -1).
-  if (/[\d=$]/.test(x + y)) return exactKey(x) === exactKey(y);
+  if (/[\d=$]/.test(x + y)) return exactKey(x.replace(APPROX, '')) === exactKey(y.replace(APPROX, ''));
   if (comparable(x) === comparable(y)) return true;
   if (a.type === 'true_false' || b.type === 'true_false') return false;
   const wx = words(x);
@@ -100,7 +113,7 @@ export function repeatReason(candidate: Repeatable, other: Repeatable): RepeatRe
     if (candidate.type !== other.type) return null;
     return sharedTerms(candidate, other) >= REPEATED.samePairs ? 'parejas' : null;
   }
-  if (numbersIn(candidate.q ?? '') !== numbersIn(other.q ?? '')) return null;
+  if (differentNumbers(candidate.q ?? '', other.q ?? '')) return null;
   const text = jaccard(candidate.q ?? '', other.q ?? '');
   const answer = sameAnswer(candidate, other);
   // Verdadero/falso con valores opuestos son preguntas distintas aunque el texto sea casi igual (una niega a la otra con una palabra).
