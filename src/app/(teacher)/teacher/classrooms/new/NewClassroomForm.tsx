@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Loader2, AlertCircle } from 'lucide-react';
 import { createClassroom } from '@/lib/actions/classrooms';
+import { GLOBAL_MEMORY_NOTICE } from '@/lib/memory/globalNotice';
 import { SUBJECT_AREAS, GRADE_LEVELS } from '@/lib/classrooms/constants';
 
 export default function NewClassroomForm() {
@@ -127,6 +128,8 @@ export default function NewClassroomForm() {
           </select>
         </div>
       </div>
+
+      <p className="text-xs text-fg-muted">{GLOBAL_MEMORY_NOTICE}</p>
 
       <div className="flex items-center justify-end gap-3 pt-2">
         <button
