@@ -1,7 +1,7 @@
 // Memoria de CORRECCIONES recuperada por modulo (pedido del due√±o, 2026-12-05: toda correccion debe volver al generador). Se recuperan las preguntas rechazadas de la clase y se ponen en el prompt con su
 // motivo: primero las del mismo modulo, luego las que comparten tema, y dentro de eso las del profesor. NO se mezclan con material_chunks: el material es la fuente de verdad de lo que se pregunta (y lo ve el
 // estudiante); una pregunta mala metida alli podria volver a salir como si fuera contenido del curso.
-import { CATEGORIES, classifyReason } from './errorTaxonomy';
+import { CATEGORIES, TEACHER_PREFIX, classifyReason } from './errorTaxonomy';
 
 export const MAX_CORRECTIONS = 12;
 export const CORRECTIONS_BUDGET = 1800;
@@ -20,6 +20,7 @@ const words = (s: string): Set<string> => new Set(s.normalize('NFD').replace(/[Ã
 /** Motivo que sirve para aprender. null = no es una correccion (sin veredicto firme o fallo de infraestructura). */
 export function correctionReason(r: CorrectionRow): string | null {
   if (r.review_status !== 'rejected') return null;
+  if (r.reviewed_by === 'teacher' && r.review_reason?.startsWith(TEACHER_PREFIX)) return `la rechazo el profesor (${clean(r.review_reason.slice(TEACHER_PREFIX.length), 160)})`;
   const infra = !r.review_reason?.trim() || CATEGORIES[classifyReason(r.review_reason)].origin === 'infraestructura';
   if (r.reviewed_by === 'teacher') return infra ? 'la rechazo el profesor' : `la rechazo el profesor (${clean(r.review_reason, 160)})`;
   return infra ? null : clean(r.review_reason, 200);

@@ -6,6 +6,7 @@ import { ArrowLeft, Check, X, AlertTriangle } from 'lucide-react';
 import { approveReviewQuestion, rejectReviewQuestion } from '@/lib/actions/learning-objectives';
 import RespuestaCorrecta from './RespuestaCorrecta';
 import JudgeAgreementCard from './JudgeAgreementCard';
+import RejectReason from './RejectReason';
 import FlaggedCard, { type FlaggedQuestion } from './FlaggedCard';
 import type { Calibration } from '@/lib/aiLearning/judgeCalibration';
 
@@ -40,13 +41,16 @@ export default function ReviewClient({ classroomId, questions, calibration, flag
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
 
-  function handle(id: string, action: 'approve' | 'reject') {
+  // Pregunta con la casilla de motivo abierta (una a la vez).
+  const [rejecting, setRejecting] = useState<string | null>(null);
+
+  function handle(id: string, action: 'approve' | 'reject', reason?: string) {
     setError(null);
     startTransition(async () => {
       const result =
         action === 'approve'
           ? await approveReviewQuestion(id, classroomId)
-          : await rejectReviewQuestion(id, classroomId);
+          : await rejectReviewQuestion(id, classroomId, reason);
       if (!result.ok) {
         setError(result.error ?? 'Error al actualizar.');
         return;
@@ -155,8 +159,9 @@ export default function ReviewClient({ classroomId, questions, calibration, flag
                         Aprobar
                       </button>
                       <button
-                        onClick={() => handle(q.id, 'reject')}
+                        onClick={() => setRejecting(q.id)}
                         disabled={pending}
+                        aria-expanded={rejecting === q.id}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-danger/15 text-danger border border-danger/30 hover:bg-danger/25 disabled:opacity-50 transition"
                       >
                         <X className="w-3.5 h-3.5" />
@@ -164,6 +169,9 @@ export default function ReviewClient({ classroomId, questions, calibration, flag
                       </button>
                     </div>
                   </div>
+                  {rejecting === q.id && (
+                    <RejectReason id={q.id} confirmLabel="Confirmar rechazo" busy={pending} onConfirm={(reason) => handle(q.id, 'reject', reason)} onCancel={() => setRejecting(null)} />
+                  )}
                 </div>
               ))}
             </div>

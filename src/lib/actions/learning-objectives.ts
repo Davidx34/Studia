@@ -16,6 +16,7 @@ import { judgeQuestionsBatch } from '@/lib/questions/judge';
 import { createAdminSupabase, hasServiceRoleKey } from '@/lib/supabase/admin';
 import { loadClassroomCalibration } from '@/lib/aiLearning/calibrationLoader';
 import { guardVerdict, guardedReason } from '@/lib/aiLearning/judgeGuard';
+import { teacherReason } from '@/lib/aiLearning/errorTaxonomy';
 
 async function requireUser() {
   const supabase = await createServerSupabase();
@@ -313,8 +314,10 @@ export async function approveReviewQuestion(questionId: string, classroomId: str
   return { ok: true };
 }
 
-export async function rejectReviewQuestion(questionId: string, classroomId: string): Promise<ActionResult> {
+/** `reason` es opcional: si el profesor lo escribe, queda en review_reason y vuelve al generador (corrections.ts); si no, se conserva el que hubiera. */
+export async function rejectReviewQuestion(questionId: string, classroomId: string, reason?: string): Promise<ActionResult> {
   const { supabase } = await requireUser();
+  const written = teacherReason(reason);
   const { error } = await supabase
     .from('lesson_questions')
     .update({
@@ -322,6 +325,7 @@ export async function rejectReviewQuestion(questionId: string, classroomId: stri
       is_backup: true,
       reviewed_by: 'teacher',
       reviewed_at: new Date().toISOString(),
+      ...(written ? { review_reason: written } : {}),
     })
     .eq('id', questionId);
   if (error) return { ok: false, error: error.message };
