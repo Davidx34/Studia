@@ -33,7 +33,7 @@ function fakeSupabase() {
       if (table === 'classroom_ai_config') return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }) };
       return {
         select: () => ({ eq: async () => ({ data: [], error: null }) }),
-        delete: () => ({ eq: async () => ((log.deletes++), { error: null }) }),
+        delete: () => ({ eq: () => ({ or: async () => ((log.deletes++), { error: null }) }) }),
         insert: async (rows: any[]) => ((log.inserted.push(...rows)), { error: null }),
       };
     },

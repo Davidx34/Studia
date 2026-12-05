@@ -160,7 +160,7 @@ export async function POST(req: NextRequest) {
           supabase.from('classroom_ai_config').select('*').eq('classroom_id', classroomId).maybeSingle(),
           gatePromise,
           // Reglas de estilo activas de la clase (fase 3 de «IA que aprende»); si no hay llave de servicio o falla, '' y todo sigue igual.
-          loadStyleAndMemoryBlock(hasServiceRoleKey() ? createAdminSupabase() : null, classroomId),
+          loadStyleAndMemoryBlock(hasServiceRoleKey() ? createAdminSupabase() : null, classroomId, moduleId),
         ]);
         playbookBlock = pb;
         // Un fallo aqui NO debe pasar callado: la clase generaria con valores por defecto.
