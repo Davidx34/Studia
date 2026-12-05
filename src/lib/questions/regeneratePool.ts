@@ -18,6 +18,7 @@ import { resolveConfig, resolveMinigames, enforceAllowedTypes, buildGenerationPr
 import { bankReferences, dropRepeated, repeatedSummary } from '@/lib/questions/repeated';
 import { askedElsewhereBlock, dropRepeatedAcrossModules, loadSiblingQuestions } from '@/lib/questions/classroomBank';
 import { loadStyleAndMemoryBlock } from '@/lib/aiLearning/classMemory';
+import { generatorScopeBlock, loadModuleScope } from '@/lib/questions/moduleScope';
 import { evidenceColumns, gateEvidence, withEvidenceBlock } from '@/lib/aiLearning/evidenceGate';
 import { doctrineEnabled } from '@/lib/aiLearning/doctrine';
 import { gateGenerated, logGateResult } from '@/lib/jev/runtimeGate';
@@ -114,6 +115,9 @@ export async function regenerateModulePool(
   // Lo que ya preguntan los OTROS modulos de la clase: se le dice a la IA y despues se descarta lo que aun asi repita.
   const sibling = await loadSiblingQuestions(supabase, supabase, moduleRow.classroom_id, moduleId);
 
+  // De que trata este modulo y de que tratan los otros: sin esto se preguntaba por temas vecinos.
+  const scope = await loadModuleScope(supabase, moduleId);
+
   // Minijuegos de la tanda activa: la lista de la CLASE es la de permitidos; si el
   // profesor fijo una lista para este modulo se usa esa (recortada a lo permitido),
   // y si no, se sortean hasta MAX_MINIGAMES_PER_BATCH de los permitidos. Antes, un
@@ -141,6 +145,7 @@ export async function regenerateModulePool(
     const built = buildGenerationPrompt({
       config,
       moduleTitle: moduleRow.title,
+      scopeBlock: generatorScopeBlock(scope),
       context,
       classicCount: count,
       minigames,

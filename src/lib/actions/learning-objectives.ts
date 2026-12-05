@@ -13,6 +13,7 @@ import { regenerateModulePool, type RegeneratePoolResult } from '@/lib/questions
 import { MINIGAME_RULES } from '@/lib/questions/cohereGeneration';
 import { getRagContext } from '@/lib/questions/cohereGeneration';
 import { judgeQuestionsBatch } from '@/lib/questions/judge';
+import { loadModuleScope } from '@/lib/questions/moduleScope';
 import { createAdminSupabase, hasServiceRoleKey } from '@/lib/supabase/admin';
 import { loadClassroomCalibration } from '@/lib/aiLearning/calibrationLoader';
 import { guardVerdict, guardedReason } from '@/lib/aiLearning/judgeGuard';
@@ -205,7 +206,7 @@ export async function judgeModuleQuestionPool(
   if (!pending || pending.length === 0) return { ok: true, total: 0, approved: 0, rejected: 0, humanReview: 0, judgeUnavailable: 0 };
 
   const context = await getRagContext(supabase, moduleId);
-  const verdicts = await judgeQuestionsBatch(pending, context);
+  const verdicts = await judgeQuestionsBatch(pending, context, await loadModuleScope(supabase, moduleId));
 
   let approved = 0, rejected = 0, humanReview = 0, judgeUnavailable = 0, calibrationGuarded = 0;
 
