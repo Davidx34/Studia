@@ -20,6 +20,7 @@
 import { MINIGAME_TYPE_RULES_TEXT } from '@/lib/questions/cohereGeneration';
 import { routeText, describeAttempts, chainFor, sharedHealth } from '@/lib/ai/gateway';
 import { geminiGenerate, resetGeminiHealth } from '@/lib/ai/geminiDirect';
+import { judgeScopeBlock, type ModuleScope } from '@/lib/questions/moduleScope';
 
 // El modelo del juez sale de src/lib/ai/geminiModels.ts (perfil AI_PROFILE o GEMINI_MODEL_JUDGE); si no esta disponible, geminiGenerate
 // prueba los de respaldo (GEMINI_MODEL_FALLBACKS).
@@ -241,7 +242,7 @@ async function callGemini(prompt: string, retries: number, models?: string[]): P
 // usa por pregunta -- la usa solo como fallback cuando un lote completo
 // falla al parsear (ver mas abajo), para no perder ese lote entero por un
 // problema de formato en la respuesta.
-export async function judgeQuestion(question: any, sourceMaterial: string, retries = 2): Promise<JudgeResult | null> {
+export async function judgeQuestion(question: any, sourceMaterial: string, retries = 2, scope = ''): Promise<JudgeResult | null> {
   const criterio = judgeCriterion();
   const prompt = `${rubricFor(criterio)}
 
@@ -250,7 +251,7 @@ Responde SOLO con JSON: {"verdict":"pass|fail|review","reason":"una frase corta 
 ${sourceHeader(criterio)}
 ${(sourceMaterial || '').substring(0, JUDGE_SOURCE_LIMIT)}
 
-PREGUNTA A EVALUAR:
+${scope}PREGUNTA A EVALUAR:
 ${questionToText(question)}`;
 
   const call = await callGemini(prompt, retries);
@@ -319,7 +320,7 @@ export function buildBatches(questions: any[], maxSize = BATCH_SIZE, charBudget 
   return batches;
 }
 
-function buildBatchPrompt(batch: any[], sourceMaterial: string): string {
+function buildBatchPrompt(batch: any[], sourceMaterial: string, scope = ''): string {
   const numbered = batch
     .map((q, i) => `### PREGUNTA ${i + 1}\n${questionToText(q)}`)
     .join('\n\n');
@@ -333,7 +334,7 @@ Responde SOLO con JSON: {"verdicts":[{"index":1,"verdict":"pass|fail|review","re
 ${sourceHeader(criterio)}
 ${(sourceMaterial || '').substring(0, JUDGE_SOURCE_LIMIT)}
 
-${numbered}`;
+${scope}${numbered}`;
 }
 
 // Exportada para testear el parseo/reconciliacion de indices de forma
@@ -367,12 +368,12 @@ export function parseBatchResponse(text: string, expectedCount: number): (JudgeR
 // de otra familia. `bad_request` NO usa el respaldo: es un problema de ESTA peticion y
 // el camino individual ya lo maneja. Si el respaldo tampoco responde, el lote queda sin
 // veredicto y aguas arriba va a revision humana: NUNCA se aprueba por omision.
-async function judgeBatchViaFallback(batch: any[], sourceMaterial: string, why: string): Promise<(JudgeResult | null)[] | null> {
+async function judgeBatchViaFallback(batch: any[], sourceMaterial: string, why: string, scope: string): Promise<(JudgeResult | null)[] | null> {
   // Gemini ya fallo (es de donde venimos): el respaldo son los DEMAS proveedores configurados.
   if (!chainFor('judge').some((c) => c.provider !== 'gemini')) return null;
   const r = await routeText<(JudgeResult | null)[]>({
     task: 'judge',
-    prompt: buildBatchPrompt(batch, sourceMaterial),
+    prompt: buildBatchPrompt(batch, sourceMaterial, scope),
     maxTokens: 3000,
     json: true,
     exclude: ['gemini'],
@@ -398,8 +399,8 @@ async function judgeBatchViaFallback(batch: any[], sourceMaterial: string, why: 
 // evaluar de a una solo multiplica llamadas destinadas a fallar contra lo mismo
 // que acaba de fallar: esas preguntas quedan sin veredicto y aguas arriba van a
 // human_review, nunca a approved (ver judgeModuleQuestionPool).
-async function judgeBatch(batch: any[], sourceMaterial: string): Promise<(JudgeResult | null)[]> {
-  const call = await callGemini(buildBatchPrompt(batch, sourceMaterial), 2);
+async function judgeBatch(batch: any[], sourceMaterial: string, scope: string): Promise<(JudgeResult | null)[]> {
+  const call = await callGemini(buildBatchPrompt(batch, sourceMaterial, scope), 2);
   const n = batch.length;
 
   if (call.ok) {
@@ -409,25 +410,25 @@ async function judgeBatch(batch: any[], sourceMaterial: string): Promise<(JudgeR
       return parsed;
     }
     console.warn(`[judgeBatch] lote de ${n}: respuesta ilegible, cayendo a evaluacion individual (fallback)`);
-    return Promise.all(batch.map((q) => judgeQuestion(q, sourceMaterial)));
+    return Promise.all(batch.map((q) => judgeQuestion(q, sourceMaterial, 2, scope)));
   }
 
   const http = call.status ? ` (HTTP ${call.status})` : '';
   switch (call.reason) {
     case 'bad_request':
       console.warn(`[judgeBatch] lote de ${n}: Gemini rechazo la peticion${http}, cayendo a evaluacion individual (fallback)`);
-      return Promise.all(batch.map((q) => judgeQuestion(q, sourceMaterial)));
+      return Promise.all(batch.map((q) => judgeQuestion(q, sourceMaterial, 2, scope)));
     case 'quota_daily':
       console.warn(`[judgeBatch] cuota diaria de Gemini agotada: lote de ${n} pasa al respaldo`);
-      return (await judgeBatchViaFallback(batch, sourceMaterial, 'cuota diaria')) ?? batch.map(() => null);
+      return (await judgeBatchViaFallback(batch, sourceMaterial, 'cuota diaria', scope)) ?? batch.map(() => null);
     case 'rate_limited':
       console.warn(`[judgeBatch] lote de ${n}: limite por minuto persistente${http}; pasa al respaldo`);
-      return (await judgeBatchViaFallback(batch, sourceMaterial, 'limite por minuto')) ?? batch.map(() => null);
+      return (await judgeBatchViaFallback(batch, sourceMaterial, 'limite por minuto', scope)) ?? batch.map(() => null);
     case 'server':
       console.warn(`[judgeBatch] lote de ${n}: error del servicio o de red${http} tras reintentos; pasa al respaldo`);
-      return (await judgeBatchViaFallback(batch, sourceMaterial, 'caida')) ?? batch.map(() => null);
+      return (await judgeBatchViaFallback(batch, sourceMaterial, 'caida', scope)) ?? batch.map(() => null);
     case 'no_key':
-      return (await judgeBatchViaFallback(batch, sourceMaterial, 'sin llave')) ?? batch.map(() => null);
+      return (await judgeBatchViaFallback(batch, sourceMaterial, 'sin llave', scope)) ?? batch.map(() => null);
   }
 }
 
@@ -453,7 +454,7 @@ async function secondOpinionGemini(prompt: string, count: number, firstModels: S
   return parsed ? { value: parsed, model: call.model } : null;
 }
 
-export async function applyConsensus(batch: any[], verdicts: (JudgeResult | null)[], sourceMaterial: string): Promise<(JudgeResult | null)[]> {
+export async function applyConsensus(batch: any[], verdicts: (JudgeResult | null)[], sourceMaterial: string, scope = ''): Promise<(JudgeResult | null)[]> {
   const passIdx = verdicts.map((v, i) => (v?.verdict === 'pass' ? i : -1)).filter((i) => i >= 0);
   if (passIdx.length === 0) return verdicts;
   if (!chainFor('judge').some((c) => c.provider !== 'gemini')) return verdicts; // sin segundo juez disponible: no hay con quien contrastar
@@ -461,7 +462,7 @@ export async function applyConsensus(batch: any[], verdicts: (JudgeResult | null
   const subset = passIdx.map((i) => batch[i]);
   const r = await routeText<(JudgeResult | null)[]>({
     task: 'judge',
-    prompt: buildBatchPrompt(subset, sourceMaterial),
+    prompt: buildBatchPrompt(subset, sourceMaterial, scope),
     maxTokens: 3000,
     json: true,
     exclude: ['gemini'],
@@ -473,7 +474,7 @@ export async function applyConsensus(batch: any[], verdicts: (JudgeResult | null
   let opinion: { value: (JudgeResult | null)[]; model: string } | null = r.ok ? { value: r.value, model: r.model } : null;
   if (!r.ok) {
     const firstModels = new Set(passIdx.map((i) => servedBy.get(verdicts[i]!)).filter((m): m is string => !!m));
-    opinion = await secondOpinionGemini(buildBatchPrompt(subset, sourceMaterial), subset.length, firstModels);
+    opinion = await secondOpinionGemini(buildBatchPrompt(subset, sourceMaterial, scope), subset.length, firstModels);
     console.warn(`[JUDGE_CONSENSUS] los otros proveedores no respondieron (${r.reason}): ${opinion ? `opina ${opinion.model}` : `${subset.length} pregunta(s) van a revision humana`}. Intentos: ${describeAttempts(r.attempts)}`);
   }
 
@@ -493,20 +494,22 @@ export async function applyConsensus(batch: any[], verdicts: (JudgeResult | null
 
 export async function judgeQuestionsBatch(
   questions: any[],
-  sourceMaterial: string
+  sourceMaterial: string,
+  moduleScope?: ModuleScope | null
 ): Promise<Map<string, JudgeResult | null>> {
   const results = new Map<string, JudgeResult | null>();
   if (questions.length === 0) return results;
 
   const batches = buildBatches(questions);
+  const scope = judgeScopeBlock(moduleScope);
 
   let idx = 0;
   async function worker() {
     while (idx < batches.length) {
       const i = idx++;
       const batch = batches[i];
-      const first = await judgeBatch(batch, sourceMaterial);
-      const verdicts = consensusEnabled() ? await applyConsensus(batch, first, sourceMaterial) : first;
+      const first = await judgeBatch(batch, sourceMaterial, scope);
+      const verdicts = consensusEnabled() ? await applyConsensus(batch, first, sourceMaterial, scope) : first;
       batch.forEach((q, j) => results.set(q.id, verdicts[j] ?? null));
     }
   }

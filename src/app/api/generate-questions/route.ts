@@ -31,6 +31,7 @@ import { servableQuestions, drawQuestions } from '@/lib/questions/poolServing';
 import { runInBackground } from '@/lib/server/background';
 import { judgeForServing, verdictPatch, AWAITING_REVIEW_MESSAGE } from '@/lib/questions/judgeForServing';
 import { judgeQuestionsBatch } from '@/lib/questions/judge';
+import { generatorScopeBlock, loadModuleScope } from '@/lib/questions/moduleScope';
 import { loadClassroomCalibration } from '@/lib/aiLearning/calibrationLoader';
 import { bankReferences, dropRepeated, repeatedSummary } from '@/lib/questions/repeated';
 import { askedElsewhereBlock, dropRepeatedAcrossModules, loadSiblingQuestions } from '@/lib/questions/classroomBank';
@@ -235,11 +236,14 @@ export async function POST(req: NextRequest) {
     const work = () => withGenerationLock(supabase, moduleId, async () => {
     const ready = () => servableQuestions(bankRows, allowedTypeSet(config));
     const bankWriter = moduleId && supabase ? (moduleVisible ? questionBank(supabase) : supabase) : null;
+    // El tema del modulo, para el generador y el juez; se lee una sola vez y solo si hace falta.
+    let scopePromise: ReturnType<typeof loadModuleScope> | null = null;
+    const moduleScope = () => (scopePromise ??= moduleId && supabase ? loadModuleScope(supabase, moduleId) : Promise.resolve(null));
     // Juzga y guarda; el contexto es el mismo material con el que se genera.
     const judgeRows = async (rows: any[], material: string) => {
       if (!bankWriter || !rows.some((r) => r.review_status === 'pending')) return rows;
       return judgeForServing(rows, {
-        judge: (pending) => judgeQuestionsBatch(pending, material),
+        judge: async (pending) => judgeQuestionsBatch(pending, material, await moduleScope()),
         calibration: await calibrationFor(),
         save: async (id, patch) => {
           const { data, error } = await bankWriter.from('lesson_questions').update(patch).eq('id', id).select('id');
@@ -290,6 +294,7 @@ export async function POST(req: NextRequest) {
     const built = buildGenerationPrompt({
       config,
       moduleTitle,
+      scopeBlock: generatorScopeBlock(await moduleScope()),
       context,
       classicCount: TOTAL_QUESTIONS,
       minigames: minigameTypes,

@@ -192,6 +192,8 @@ export interface BuildPromptInput {
   moduleTitle: string;
   // Contexto RAG ya armado; aqui solo se aplica el tope de caracteres.
   context: string;
+  // De que trata el modulo y de que tratan los otros (generatorScopeBlock); vacio = sin cambios.
+  scopeBlock?: string;
   // Cuantas preguntas de tipos BASE pedir en esta tanda.
   classicCount: number;
   // Minijuegos a pedir en esta tanda (ya resueltos con resolveMinigames).
@@ -231,6 +233,7 @@ export function buildGenerationPrompt(input: BuildPromptInput): BuiltPrompt {
     `GRADO: ${c.gradeDetail}`,
     c.learningObjectives ? `OBJETIVOS DE APRENDIZAJE DE LA CLASE: ${c.learningObjectives}` : '',
     `TEMA DEL MODULO: ${moduleTitle}`,
+    input.scopeBlock || '',
     `NIVEL DE PROFUNDIDAD: ${c.depth}/5`,
     `NIVEL DE LENGUAJE: ${c.languageLevel}`,
     `HABILIDADES A EVALUAR: ${c.skills.join(', ') || 'comprension general'}`,
