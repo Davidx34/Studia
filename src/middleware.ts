@@ -1,13 +1,13 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { isAuthPage as isAuthPagePath, isPublicPage as isPublicPagePath, isPublicAsset } from "@/lib/auth/routes";
+import { isAuthPage as isAuthPagePath, isPublicPage as isPublicPagePath, isPublicAsset, isMachineApi } from "@/lib/auth/routes";
 
 const TEACHER_ROUTES = ["/teacher"];
 const STUDENT_ROUTES = ["/dashboard", "/lesson", "/my-classes", "/achievements", "/map"];
 
 export async function middleware(request: NextRequest) {
   // Manifest e iconos de la PWA (y Tonito): publicos, sin tocar Supabase.
-  if (isPublicAsset(request.nextUrl.pathname)) {
+  if (isPublicAsset(request.nextUrl.pathname) || isMachineApi(request.nextUrl.pathname)) {
     return NextResponse.next();
   }
 
