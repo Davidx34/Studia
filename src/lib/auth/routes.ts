@@ -16,6 +16,13 @@ export const AUTH_PAGES: readonly string[] = ['/login', '/signup'];
 // olvido su contraseña.
 export const PUBLIC_PAGES: readonly string[] = ['/offline', '/forgot-password', '/reset-password'];
 
+// APIs que llama una maquina (pg_cron), sin sesion: cada una comprueba su propia llave.
+const MACHINE_APIS: readonly string[] = ['/api/memory/auto'];
+
+export function isMachineApi(pathname: string): boolean {
+  return MACHINE_APIS.includes(pathname);
+}
+
 export function isAuthPage(pathname: string): boolean {
   return AUTH_PAGES.includes(pathname);
 }
