@@ -744,7 +744,7 @@ export default function LessonPage() {
     <div className="max-w-2xl mx-auto px-4 py-6 sm:p-8">
       <Card className="p-8 text-center bg-success/10 border-success/40">
         <h1 className="text-3xl font-bold text-fg mb-4">¡Repaso completado! 🎉</h1>
-        <p className="text-lg text-fg mb-2">Ahora estás listo para lo siguiente.</p>
+        <p className="text-lg text-fg mb-2">Para abrir el siguiente módulo, repite la lección y saca 100 %.</p>
         <div className="mb-8" />
         {saveNotice}
         <Button size="lg" onClick={() => router.back()}>Volver</Button>
@@ -755,9 +755,10 @@ export default function LessonPage() {
   if (done) return (
     <div className="max-w-2xl mx-auto px-4 py-6 sm:p-8">
       <Card className="p-8 text-center bg-success/10 border-success/40">
-        <h1 className="text-4xl font-bold text-fg mb-4">¡Completado!</h1>
+        <h1 className="text-4xl font-bold text-fg mb-4">{score < questions.length ? 'Lección terminada' : '¡Completado!'}</h1>
         <p className="text-2xl text-fg mb-2">{score}/{questions.length} correctas</p>
         <p className="text-lg text-fg-muted mb-2">{Math.round((score / questions.length) * 100)}% de acierto</p>
+        {score < questions.length && <p className="text-fg mt-4">Para dominar este módulo y abrir el siguiente necesitas 100 %. Puedes repetir la lección.</p>}
         <div className="mb-8" />
         {saveNotice}
         <Button size="lg" onClick={() => router.back()}>Volver</Button>

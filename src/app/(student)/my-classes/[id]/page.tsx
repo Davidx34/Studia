@@ -10,7 +10,7 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { Card, Badge } from '@/components/ui/Card';
 import { ProgressBar } from '@/components/ui/ProgressBar';
 import { loadModuleAttempts } from '@/lib/mastery/load';
-import { moduleMastery, type ModuleMastery } from '@/lib/mastery/mastery';
+import { alignWithGate, moduleMastery, type ModuleMastery } from '@/lib/mastery/mastery';
 import { MasteryBadge } from '@/components/student/MasteryBadge';
 import { MasterySummary } from '@/components/student/MasterySummary';
 
@@ -109,6 +109,11 @@ export default async function StudentClassPage({ params }: { params: { id: strin
 
   const teacher = (classroom as any).profiles;
   const completedCount = items.filter((i) => i.completed).length;
+  // «Dominado» sale del mismo candado que abre los modulos.
+  for (const { module, completed } of items) {
+    const m = masteryByModule.get(module.id);
+    if (m) masteryByModule.set(module.id, alignWithGate(m, completed));
+  }
   const total = modules?.length ?? 0;
   const pct = total > 0 ? (completedCount / total) * 100 : 0;
 
@@ -174,7 +179,7 @@ export default async function StudentClassPage({ params }: { params: { id: strin
                       ) : (
                         <Badge tone="primary">Disponible</Badge>
                       )}
-                      <span className="text-xs text-fg-muted tabular-nums">{progress?.completion_percentage || 0}%</span>
+                      {progress?.status === 'completed' && <span className="text-xs text-fg-muted tabular-nums">Mejor nota: {Math.round(Number(progress.best_score ?? 0))} %</span>}
                     </div>
                     <h3 className={`font-semibold ${isLocked ? 'text-fg-muted' : 'text-fg'}`}>{module.title}</h3>
                     {module.description && <p className="text-fg-muted text-sm mt-1">{module.description}</p>}

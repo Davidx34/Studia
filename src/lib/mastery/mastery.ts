@@ -29,6 +29,8 @@ export interface ModuleMastery {
   correct: number;
   // Proporcion de aciertos (0 a 1); null si no hay respuestas.
   ratio: number | null;
+  // Pantalla del estudiante: la evidencia alcanzaba, pero el candado (100 % en una leccion) todavia no.
+  belowGate?: boolean;
 }
 
 export function moduleMastery(attempts: AttemptLite[]): ModuleMastery {
@@ -43,6 +45,14 @@ export function moduleMastery(attempts: AttemptLite[]): ModuleMastery {
   const ratio = correct / answered;
   if (answered < MIN_EVIDENCE) return { state: 'in_progress', answered, correct, ratio };
   return { state: ratio >= MASTERY_THRESHOLD ? 'mastered' : 'needs_review', answered, correct, ratio };
+}
+
+// En la pantalla del estudiante «Dominado» significa lo mismo que el candado (100 % en una leccion): dos reglas a la vez decian
+// «Dominado» con el modulo siguiente bloqueado. El profesor sigue viendo la medida por evidencia (MASTERY_THRESHOLD).
+export function alignWithGate(m: ModuleMastery, gateMastered: boolean): ModuleMastery {
+  if (m.state === 'not_started') return m;
+  if (gateMastered) return { ...m, state: 'mastered' };
+  return m.state === 'mastered' ? { ...m, state: 'needs_review', belowGate: true } : m;
 }
 
 export function groupAttemptsByModule<T extends AttemptLite & { module_id: string }>(rows: T[]): Map<string, AttemptLite[]> {
@@ -97,6 +107,7 @@ export function masteryDetail(m: ModuleMastery): string {
     case 'mastered':
       return `${m.correct} de ${m.answered} bien`;
     case 'needs_review':
+      if (m.belowGate) return `${m.correct} de ${m.answered} bien · para dominarlo saca 100 % en una lección`;
       return `${m.correct} de ${m.answered} bien · repasa lo que te costó`;
   }
 }
