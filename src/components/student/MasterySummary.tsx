@@ -45,7 +45,7 @@ export function MasterySummary({
           Tu dominio
         </h2>
         <p className="text-sm text-fg-muted mt-1">
-          Cuenta la última vez que respondiste cada pregunta: si antes fallaste y luego acertaste, ya la dominas.
+          Dominas un módulo cuando sacas 100 % en una lección. Eso es lo que abre el siguiente.
         </p>
       </div>
 

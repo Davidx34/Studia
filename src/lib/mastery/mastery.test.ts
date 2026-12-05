@@ -5,6 +5,7 @@ import {
   MASTERY_LABELS,
   MASTERY_THRESHOLD,
   MIN_EVIDENCE,
+  alignWithGate,
   groupAttemptsByModule,
   masteryDetail,
   moduleMastery,
@@ -164,5 +165,23 @@ describe('interfaz', () => {
     const html = renderToStaticMarkup(h(MasterySummary, { modules: [{ id: 'm', objectiveId: null, state: 'not_started' }], objectives: [] }));
     expect(html).toBe('');
     expect(renderToStaticMarkup(h(MasterySummary, { modules: [], objectives: [] }))).toBe('');
+  });
+});
+
+describe('alignWithGate: «Dominado» es lo mismo que el candado', () => {
+  const four = { state: 'mastered' as const, answered: 5, correct: 4, ratio: 0.8 };
+  it('4 de 5 sin 100 % no es dominado y dice que falta', () => {
+    const r = alignWithGate(four, false);
+    expect(r.state).toBe('needs_review');
+    expect(masteryDetail(r)).toBe('4 de 5 bien · para dominarlo saca 100 % en una lección');
+  });
+  it('con el candado abierto es dominado aunque la ultima evidencia sea menor', () => {
+    expect(alignWithGate({ ...four, state: 'needs_review' }, true).state).toBe('mastered');
+  });
+  it('sin respuestas no inventa nada y «en progreso» sin candado se queda', () => {
+    const none = { state: 'not_started' as const, answered: 0, correct: 0, ratio: null };
+    expect(alignWithGate(none, true)).toBe(none);
+    const some = { state: 'in_progress' as const, answered: 2, correct: 2, ratio: 1 };
+    expect(alignWithGate(some, false)).toBe(some);
   });
 });
