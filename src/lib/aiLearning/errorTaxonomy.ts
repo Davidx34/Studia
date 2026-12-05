@@ -55,6 +55,16 @@ const RULES: [ErrorCategory, RegExp][] = [
   ['error_conceptual_o_calculo', /incorrect|err[oó]ne|\bfals[oa]\b|es falso|error (de|en el) c[aá]lculo|confunde|define (mal|incorrectamente)|invierte|contradice|en realidad|no coincide con|no corresponde|equivocad|imprecis|no es la terminolog[ií]a|el t[eé]rmino ([a-z]+ )?correcto|tautolog|contradicci|l[oó]gicamente correcto|se marc[oó]|marcad[ao] como (correct|verdader|culpable|falsa)|no es [^.]{0,60}, (sino|es)\b|, no (el|la|los|las|\d)/i],
 ];
 
+/** Marca de un motivo escrito por el profesor al rechazar. classifyReason la quita; sirve para no confundirlo nunca con un fallo de infraestructura. */
+export const TEACHER_PREFIX = '[profesor] ';
+export const MAX_TEACHER_REASON = 160;
+
+/** Motivo del profesor listo para guardar en review_reason, o null si no escribio nada. */
+export function teacherReason(text: unknown): string | null {
+  const t = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, MAX_TEACHER_REASON) : '';
+  return t ? TEACHER_PREFIX + t : null;
+}
+
 /** Clasifica el motivo de un veredicto. Quita las marcas de procedencia («[juez actual: fail]», «Auditoria 2026-10-27:»). */
 export function classifyReason(reason: string | null | undefined): ErrorCategory {
   if (!reason || !reason.trim()) return 'sin_motivo';

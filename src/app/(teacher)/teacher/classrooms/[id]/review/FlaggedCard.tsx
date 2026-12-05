@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react';
 import { BarChart3 } from 'lucide-react';
 import { rejectReviewQuestion } from '@/lib/actions/learning-objectives';
+import RejectReason from './RejectReason';
 
 export interface FlaggedQuestion {
   questionId: string;
@@ -23,10 +24,12 @@ export default function FlaggedCard({ classroomId, flagged, summary }: { classro
   const [busy, start] = useTransition();
   const visible = flagged.filter((f) => !gone.has(f.questionId));
 
-  const retire = (id: string) =>
+  const [retiring, setRetiring] = useState<string | null>(null);
+
+  const retire = (id: string, reason: string) =>
     start(async () => {
       setError(null);
-      const r = await rejectReviewQuestion(id, classroomId);
+      const r = await rejectReviewQuestion(id, classroomId, reason);
       if (!r.ok) return setError(r.error ?? 'No se pudo retirar la pregunta.');
       setGone((prev) => new Set(prev).add(id));
     });
@@ -59,9 +62,10 @@ export default function FlaggedCard({ classroomId, flagged, summary }: { classro
             </p>
             <p className="text-sm text-fg mt-0.5">{f.q}</p>
             <p className="text-xs text-fg-muted mt-1">{f.reason}</p>
-            <button type="button" disabled={busy} onClick={() => retire(f.questionId)} className="mt-2 px-3 py-1.5 rounded-lg border border-line text-xs text-danger disabled:opacity-50">
+            <button type="button" disabled={busy} aria-expanded={retiring === f.questionId} onClick={() => setRetiring(f.questionId)} className="mt-2 px-3 py-1.5 rounded-lg border border-line text-xs text-danger disabled:opacity-50">
               Retirar la pregunta
             </button>
+            {retiring === f.questionId && <RejectReason id={f.questionId} confirmLabel="Confirmar retiro" busy={busy} onConfirm={(reason) => retire(f.questionId, reason)} onCancel={() => setRetiring(null)} />}
           </li>
         ))}
       </ul>
