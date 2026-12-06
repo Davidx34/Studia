@@ -3,15 +3,24 @@ import type { FailureKind } from './types';
 // Clasifica una respuesta HTTP no exitosa. El 429 se separa en "por minuto" (esperar sirve) y "diaria" (no sirve hasta el
 // reinicio): el texto del cuerpo es lo unico que los distingue entre proveedores.
 export function classifyFailure(status: number, body: string, retryAfter?: string | null): { kind: FailureKind; retryAfterMs?: number } {
-  const retryAfterMs = (() => {
+  const seconds = (() => {
     const n = Number(retryAfter);
-    return Number.isFinite(n) && n > 0 ? Math.round(n * 1000) : undefined;
+    if (Number.isFinite(n) && n > 0) return n;
+    // Gemini no manda la cabecera: la espera viene en el cuerpo ("retryDelay": "37s" o "Please retry in 12.5s").
+    const hint = status === 429 ? body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"|retry in (\d+(?:\.\d+)?)\s*s\b/i) : null;
+    return hint ? Number(hint[1] ?? hint[2]) : 0;
   })();
+  const retryAfterMs = seconds > 0 ? Math.round(seconds * 1000) : undefined;
   if (status === 429) {
-    // Cohere (llave de prueba) avisa "limited to 1000 API calls / month": un tope mensual tampoco se arregla esperando un minuto.
-    const daily = /per.?day|daily|tokens per day|requests per day|\bRPD\b|\bTPD\b|quota.*(exceed|exhaust)|exceeded.*quota|calls\s*\/\s*month|per month|monthly/i.test(body);
+    // Topes largos, nombrados: no se arreglan esperando. Cohere (llave de prueba) avisa "limited to 1000 API calls / month"; Gemini, el tope de gasto o el credito agotado.
+    const long = /per.?day|daily|\bRPD\b|\bTPD\b|calls\s*\/\s*month|per month|monthly|spend(ing)?[\s_-]*cap|credits?\s+(are\s+|is\s+)?depleted/i.test(body);
     // Un Retry-After de horas tambien delata una cuota diaria.
-    if (daily || (retryAfterMs ?? 0) > 15 * 60_000) return { kind: 'rate_daily', retryAfterMs };
+    if (long || (retryAfterMs ?? 0) > 15 * 60_000) return { kind: 'rate_daily', retryAfterMs };
+    // El texto estandar de Gemini ("You exceeded your current quota") sale TAMBIEN en los limites por minuto: si el cuerpo dice que es por minuto o pide una espera corta, no es diario.
+    // Darlo por diario apartaba el modelo hasta 8 horas y todo caia al respaldo.
+    if (/per.?minute|\/\s*minute|\bRPM\b|\bTPM\b/i.test(body) || retryAfterMs !== undefined) return { kind: 'rate_minute', retryAfterMs };
+    // "Cuota excedida" sin ninguna pista de cuando vuelve: se mantiene como larga.
+    if (/quota.*(exceed|exhaust)|exceeded.*quota|insufficient_quota/i.test(body)) return { kind: 'rate_daily', retryAfterMs };
     return { kind: 'rate_minute', retryAfterMs };
   }
   if (status === 402) return { kind: 'payment' };
