@@ -32,6 +32,8 @@ export const QUOTA_POLICIES = {
       { seconds: 3600, limit: 60 },
     ],
   },
+  // Segunda revision por IA de una respuesta corta en una leccion: si se agota, queda la calificacion por palabras clave.
+  shortAnswerReview: { bucket: 'answer.review', rules: [{ seconds: 60, limit: 10 }] },
   // Leer la guia o el examen final del curso: hasta 12 llamadas a la IA por documento.
   courseSource: { bucket: 'course.source', rules: [{ seconds: 60, limit: 3 }] },
   examGenerate: { bucket: 'exam.gen', rules: [{ seconds: 60, limit: 3 }] },

@@ -14,7 +14,7 @@ import type { CourseData } from './studentData';
 import type { BankRow } from './examBank';
 import { buildExamFeedback, type ExamFeedback } from './examFeedback';
 import { chunkKey, type ChunkIndex } from './examQuestion';
-import { gradeSession, presentQuestion, servedFromRow, startExam, type PresentedQuestion, type SessionLayout } from './examSession';
+import { gradeSession, percentOf, writtenAnswers, presentQuestion, servedFromRow, startExam, type PresentedQuestion, type SessionLayout } from './examSession';
 import type { ExamKind } from './exam';
 import type { Blueprint } from './types';
 
@@ -41,6 +41,14 @@ export type NewSession = Pick<SessionRow, 'blueprint_id' | 'classroom_id' | 'stu
 export type CreateResult = { ok: true; session: SessionRow } | { ok: false; reason: 'conflict' | 'mastered' | 'rejected' };
 export type CloseResult = { ok: true; attemptNumber: number } | { ok: false; reason: 'closed' | 'expired' | 'mastered' | 'missing' };
 
+export interface SavedAnswers {
+  sessionId: string;
+  classroomId: string;
+  studentId: string;
+  answers: Record<string, string>;
+  aiAccepted: string[];
+}
+
 export interface RunDb {
   publishedPlan(classroomId: string): Promise<{ id: string; version: number; doc: unknown } | null>;
   isEnrolled(classroomId: string, studentId: string): Promise<boolean>;
@@ -53,6 +61,8 @@ export interface RunDb {
   // Una sesion de ESE estudiante (de otro, null).
   getSession(sessionId: string, studentId: string): Promise<SessionRow | null>;
   closeSession(sessionId: string, results: Record<string, boolean>, score: number): Promise<CloseResult>;
+  // Lo que el estudiante ESCRIBIO, para que el profesor lo pueda leer. Va aparte del cierre: si falla, la entrega no se pierde.
+  saveAnswers?(row: SavedAnswers): Promise<void>;
   materialNames(materialIds: string[]): Promise<Map<string, string>>;
 }
 
@@ -60,10 +70,13 @@ export interface RunCtx {
   studentId: string;
   now?: () => Date;
   rng?: () => number;
+  // Segunda revision de una respuesta corta que las palabras clave dieron por mala.
+  review?: (key: { q: string; keywords: unknown; exp: string }, answer: string) => Promise<boolean>;
 }
 
 type Fail = { ok: false; status: 400 | 403 | 404 | 409 | 410 | 422; error: string };
 
+const REVIEW_MARGIN_MS = 12_000;
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -191,6 +204,23 @@ export async function submitExam(db: RunDb, ctx: RunCtx, input: { sessionId: unk
   const served = session.question_ids.map((id) => rows.find((r) => r.id === id));
   if (served.some((r) => !r)) return { ok: false, status: 409, error: 'Esta evaluación cambió mientras la hacías. Pide al profesor que la revise.' };
   const graded = gradeSession({ rows: served as BankRow[], layout: session.layout, answers: input.answers });
+  const written = writtenAnswers(served as BankRow[], input.answers);
+
+  // La revision tarda unos segundos: si la sesion esta por vencer no se hace, para no perder la entrega entera.
+  const aiAccepted: string[] = [];
+  const review = ctx.review;
+  if (review && new Date(session.expires_at).getTime() - now.getTime() > REVIEW_MARGIN_MS) {
+    const failed = (served as BankRow[]).filter((r) => r.type === 'short_answer' && !graded.results[r.id] && written[r.id]);
+    await Promise.all(
+      failed.map(async (r) => {
+        if (await review({ q: r.q, keywords: r.keywords, exp: r.exp }, written[r.id])) aiAccepted.push(r.id);
+      }),
+    );
+    for (const id of aiAccepted) graded.results[id] = true;
+    // El mismo redondeo de gradeSession: la base de datos comprueba que la nota cuadre con los resultados.
+    graded.correct += aiAccepted.length;
+    if (aiAccepted.length > 0) graded.scorePercent = percentOf(graded.correct, graded.total);
+  }
 
   const closed = await db.closeSession(session.id, graded.results, graded.scorePercent);
   if (!closed.ok) {
@@ -204,6 +234,13 @@ export async function submitExam(db: RunDb, ctx: RunCtx, input: { sessionId: unk
     }
     // 'missing': desaparecio (o el cierre no se pudo releer).
     return { ok: false, status: 409, error: 'Esta evaluación ya se entregó. Recarga la página.' };
+  }
+  if (db.saveAnswers && Object.keys(written).length > 0) {
+    try {
+      await db.saveAnswers({ sessionId: session.id, classroomId: session.classroom_id, studentId: ctx.studentId, answers: written, aiAccepted });
+    } catch (e) {
+      console.warn('[exam] no se guardaron las respuestas escritas', e instanceof Error ? e.message : 'desconocido');
+    }
   }
   const feedback = await feedbackOf(db, session, plan, rows, graded.results);
   if (!feedback) return { ok: false, status: 409, error: 'Se guardó tu resultado pero no se pudo armar la retroalimentación. Recarga la página.' };

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminSupabase } from '@/lib/supabase/admin';
 import { gradeAnswer } from '@/lib/grading/gradeAnswer';
+import { reviewShortAnswer } from '@/lib/grading/shortAnswerReview';
+import { QUOTA_POLICIES, consumeQuota } from '@/lib/security/rateLimit';
 import { buildReveal, isFinalTry, isServerGradedType, serverGradingEnabled, serverGradingGamesEnabled, MAX_TRIES } from '@/lib/grading/serverGrading';
 import { buildGameReveal, gradeGame, isGradedGameType, probeGame } from '@/lib/grading/gameGrading';
 import { findSourceHint } from '@/lib/grading/sourceHint';
@@ -9,7 +11,7 @@ import { findSourceHint } from '@/lib/grading/sourceHint';
 // Califica UNA respuesta de una leccion en el servidor. El navegador manda lo que respondio el estudiante; el servidor
 // compara con la clave, cuenta los intentos de la pregunta y, al cerrarla (acierto o ultimo intento), registra el
 // resultado en question_attempts y revela la respuesta correcta y la explicacion.
-export const maxDuration = 15;
+export const maxDuration = 30;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_ANSWER_CHARS = 4000;
@@ -101,6 +103,12 @@ export async function POST(req: NextRequest) {
 
     const graded = isGame ? gradeGame(question.type, question.game_data, body.answer) : gradeAnswer(question, body.answer);
     if (graded.status !== 'graded') return fail(400, 'Respuesta invalida');
+
+    // Respuesta corta que las palabras clave dieron por mala: una IA revisa el significado (solo puede subirla a correcta). Sin cupo, queda como estaba.
+    if (question.type === 'short_answer' && !graded.correct) {
+      const quota = await consumeQuota((fn, args) => admin.rpc(fn, args), user.id, QUOTA_POLICIES.shortAnswerReview);
+      if (quota.allowed && (await reviewShortAnswer(question, (body.answer as { text?: unknown } | null)?.text))) graded.correct = true;
+    }
 
     const triesUsed = (prev?.tries ?? 0) + 1;
     const final = isFinalTry(question.type, triesUsed, graded.correct);
