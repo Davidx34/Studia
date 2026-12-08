@@ -27,14 +27,14 @@ describe('estado de la pasarela para el panel /dev', () => {
     expect(on).toEqual(['cerebras', 'cloudflare', 'groq']);
     expect(s.chains.generation[0]).toBe('cerebras:gpt-oss-120b');
     expect(s.chains.judge.every((c) => /^(groq|cerebras|cloudflare):/.test(c))).toBe(true);
-    expect(s.flags).toEqual({ serviceRoleKey: true, serverGrading: true });
+    expect(s.flags).toEqual({ geminiOnly: false, serviceRoleKey: true, serverGrading: true });
   });
 
   it('sin variables: nada activo y cadenas vacias', () => {
     const s = buildAiStatus({}, new HealthTracker());
     expect(s.providers.some((p) => p.configured)).toBe(false);
     expect(Object.values(s.chains).every((c) => c.length === 0)).toBe(true);
-    expect(s.flags).toEqual({ serviceRoleKey: false, serverGrading: false });
+    expect(s.flags).toEqual({ geminiOnly: false, serviceRoleKey: false, serverGrading: false });
   });
 
   it('refleja los cortacircuitos de la instancia', () => {

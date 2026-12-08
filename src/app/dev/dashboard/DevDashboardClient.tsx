@@ -57,7 +57,7 @@ interface SystemHealth {
     chains: Record<string, string[]>;
     breakers: { key: string; available: boolean; reopensInSeconds: number; successRate: number; latencyMs: number; calls: number }[];
     embeddings?: { providers: { id: string; label: string; configured: boolean; batch: number; commercialOk: boolean }[]; chain: string[] };
-    flags: { serviceRoleKey: boolean; serverGrading: boolean };
+    flags: { geminiOnly?: boolean; serviceRoleKey: boolean; serverGrading: boolean };
   };
   database: { ok: boolean; latencyMs: number; error: string | null };
 }

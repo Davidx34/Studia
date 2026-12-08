@@ -1,7 +1,7 @@
 import { callCandidate } from './client';
 import { HealthTracker, keyOf, sharedHealth } from './health';
 import { defaultHealthStore, persistBlock, syncPersistedHealth, type HealthStore } from './persist';
-import { chainFor } from './providers';
+import { chainFor, geminiOnly } from './providers';
 import type { AiTask, Attempt, CallRequest, Candidate, FailureKind, RouteResult } from './types';
 
 type Env = Record<string, string | undefined>;
@@ -79,7 +79,8 @@ export async function routeText<T = string>(opts: RouteOptions<T>): Promise<Rout
 
   for (const cand of ranked.slice(0, maxAttempts)) {
     const wanted = typeof opts.attemptsPerCandidate === 'function' ? opts.attemptsPerCandidate(cand) : opts.attemptsPerCandidate ?? 1;
-    const tries = Math.max(1, Math.floor(wanted));
+    // Solo Gemini: sin respaldo de otro proveedor, un fallo pasajero se reintenta (2 intentos como minimo) antes de pasar al siguiente modelo de Gemini o dar la tarea por fallida.
+    const tries = Math.max(geminiOnly(env) ? 2 : 1, Math.floor(wanted));
     let done = false;
 
     for (let n = 0; n < tries; n++) {
