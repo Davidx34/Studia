@@ -65,8 +65,10 @@ export const canRetakeExam = (attempts: readonly number[] | undefined): boolean 
 //   - la evaluacion de un corte se desbloquea al dominar todos los modulos del corte, y SIN dominarla (100 % en un intento) no se pasa al siguiente corte;
 //   - la evaluacion final se desbloquea al terminar todos los cortes (modulos y evaluacion de cada uno);
 //   - los intentos son ILIMITADOS hasta llegar al 100 %.
+//   - EXCEPCION (decision del dueño 2026-12-08): una evaluacion que el profesor todavia no preparo NO frena al estudiante; sigue con el corte siguiente y la presenta despues. Y lo que ya
+//     empezo no se vuelve a cerrar cuando el profesor la prepara.
 
-export type Step = { type: 'module'; moduleId: string; periodId: string } | { type: 'periodExam'; periodId: string } | { type: 'finalExam' } | { type: 'done' };
+export type Step = { type: 'module'; moduleId: string; periodId: string } | { type: 'periodExam'; periodId: string } | { type: 'waiting'; periodId: string } | { type: 'finalExam' } | { type: 'done' };
 
 export interface CourseProgress {
   // Modulos que el estudiante puede abrir: los ya dominados y el primero que le falta.
@@ -84,6 +86,8 @@ export interface ProgressInput {
   modules: Attempts; // intentos por modulo
   exams?: Attempts; // intentos de la evaluacion de cada corte, por id de corte
   final?: readonly number[]; // intentos de la evaluacion final
+  unready?: ReadonlySet<string>; // ids de cortes cuya evaluacion no se puede presentar todavia (faltan preguntas aprobadas)
+  passed?: ReadonlySet<string>; // ids de cortes que el estudiante ya paso mientras su evaluacion no existia (examReady.passedExams)
 }
 
 export function courseProgress(bp: Blueprint, input: ProgressInput): CourseProgress {
@@ -95,6 +99,9 @@ export function courseProgress(bp: Blueprint, input: ProgressInput): CourseProgr
 
   const flat = flattenModules(bp);
   const periods = bp.periods.slice().sort((a, b) => a.order - b.order);
+  // Evaluaciones que quedan pendientes sin frenar el recorrido: listas (se pueden presentar cuando quiera) y sin preparar.
+  const deferred: string[] = [];
+  const waiting: string[] = [];
   for (const p of periods) {
     if (next !== null) break; // todo lo que sigue a lo primero sin dominar esta bloqueado
     for (const m of flat.filter((f) => f.periodId === p.id)) {
@@ -110,9 +117,13 @@ export function courseProgress(bp: Blueprint, input: ProgressInput): CourseProgr
     if (examMastered(input.exams?.get(p.id))) masteredExams.add(p.id);
     else {
       availableExams.add(p.id);
-      next = { type: 'periodExam', periodId: p.id };
+      if (input.unready?.has(p.id)) waiting.push(p.id);
+      else if (input.passed?.has(p.id)) deferred.push(p.id);
+      else next = { type: 'periodExam', periodId: p.id };
     }
   }
+  if (next === null && deferred.length > 0) next = { type: 'periodExam', periodId: deferred[0] };
+  if (next === null && waiting.length > 0) next = { type: 'waiting', periodId: waiting[0] };
 
   let finalExam: CourseProgress['finalExam'] = 'locked';
   if (next === null) {

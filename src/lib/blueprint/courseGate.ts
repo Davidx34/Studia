@@ -15,7 +15,7 @@ type CourseOk = Extract<CourseData, { status: 'ok' }>;
 export type Gate = { allowed: true } | { allowed: false; message: string };
 const OPEN: Gate = { allowed: true };
 
-const viewOf = (d: CourseOk): CourseView => buildCourseView({ plan: d.plan, links: d.links, moduleAttempts: d.moduleAttempts, periodExamAttempts: d.periodExamAttempts, finalExamAttempts: d.finalExamAttempts });
+const viewOf = (d: CourseOk): CourseView => buildCourseView({ plan: d.plan, links: d.links, moduleAttempts: d.moduleAttempts, periodExamAttempts: d.periodExamAttempts, finalExamAttempts: d.finalExamAttempts, unreadyExams: d.unreadyExams, passedExams: d.passedExams });
 
 // ¿Puede abrir la leccion del modulo REAL `moduleId`?
 export function lessonGate(d: CourseOk, moduleId: string): Gate {

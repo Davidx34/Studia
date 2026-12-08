@@ -34,7 +34,7 @@ const read = (doc: unknown): Blueprint | null => {
   return r.ok ? r.blueprint : null;
 };
 
-export default function PlanClient({ classroomId, className, draft, published: publishedInit, tableMissing, modules, draftLinks: draftLinksInit, publishedLinks: publishedLinksInit }: { classroomId: string; className: string; draft: StoredPlan | null; published: StoredPlan | null; tableMissing: boolean; modules: RealModule[]; draftLinks: PlanLink[]; publishedLinks: PlanLink[] }) {
+export default function PlanClient({ classroomId, className, draft, published: publishedInit, tableMissing, modules, draftLinks: draftLinksInit, publishedLinks: publishedLinksInit, examsMissing: examsMissingInit = [] }: { classroomId: string; className: string; draft: StoredPlan | null; published: StoredPlan | null; tableMissing: boolean; modules: RealModule[]; draftLinks: PlanLink[]; publishedLinks: PlanLink[]; examsMissing?: string[] }) {
   const initial = draft ? read(draft.doc) : null;
   // El plan publicado vive en el estado: al publicar uno nuevo, "editar una copia" debe partir de ESE y no del que llego con la pagina.
   const [published, setPublished] = useState<StoredPlan | null>(publishedInit);
@@ -48,6 +48,7 @@ export default function PlanClient({ classroomId, className, draft, published: p
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string; list?: string[] } | null>(draft && !initial ? { tone: 'error', text: 'El borrador guardado no se pudo leer. Empieza uno nuevo.' } : null);
   const [confirmPublish, setConfirmPublish] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [examsMissing, setExamsMissing] = useState<string[]>(examsMissingInit);
   // Enlaces que trae el plan que la IA desarrollo (sus modulos YA son los de la clase): se guardan solos al guardar el borrador.
   const [pendingLinks, setPendingLinks] = useState<PlanLink[]>([]);
 
@@ -120,6 +121,7 @@ export default function PlanClient({ classroomId, className, draft, published: p
     setPendingLinks([]);
     setSavedVersion(r.data.version);
     setDirty(false);
+    if (Array.isArray(r.data.examsMissing)) setExamsMissing(r.data.examsMissing as string[]);
     const base = r.data.publishable ? 'Borrador guardado. Ya cumple las reglas: puedes publicarlo.' : 'Borrador guardado. Todavia le faltan cosas para poder publicarlo (abajo).';
     setNotice({ tone: 'ok', text: linked ? `${base} Sus modulos ya quedaron enlazados con los de tu clase.` : base });
   };
@@ -152,6 +154,7 @@ export default function PlanClient({ classroomId, className, draft, published: p
     setDraftLinks([]);
     setConfirmDiscard(false);
     setConfirmPublish(false);
+    setExamsMissing([]);
     setNotice({ tone: 'ok', text: 'Borrador descartado. Desarrolla uno nuevo; el guardado anterior se reemplaza cuando guardes el nuevo.' });
   };
 
@@ -214,6 +217,16 @@ export default function PlanClient({ classroomId, className, draft, published: p
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {examsMissing.length > 0 && !dirty && (savedVersion !== null || published) && (
+        <div role="status" className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm text-accent-text">
+          <p className="font-semibold">Faltan preguntas de examen aprobadas en: {examsMissing.join(', ')}.</p>
+          <p className="mt-1">Puedes publicar: tus estudiantes siguen avanzando y presentan esas evaluaciones cuando las prepares.</p>
+          <Link href={`/teacher/classrooms/${classroomId}/plan/examen`} className="mt-1 inline-block min-h-[32px] font-semibold underline">
+            Preparar las preguntas de examen
+          </Link>
         </div>
       )}
 

@@ -13,6 +13,7 @@ export type ReviewStatus = 'pending' | 'approved' | 'rejected';
 export type StoredVerdict = JudgeVerdict | 'not_judged';
 
 export interface BankRow {
+  reviewed_at?: string | null;
   id: string;
   outcome_id: string;
   node_id: string;

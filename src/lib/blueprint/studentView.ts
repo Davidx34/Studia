@@ -6,6 +6,7 @@
 // Esta vista NO bloquea nada en la app (el mapa actual sigue como esta): solo muestra el recorrido y lo que viene.
 
 import { courseGrade, courseProgress, finalExamResult, finalExamWeight, moduleScore, periodResultOf, type Attempts, type PeriodResult } from './progress';
+import { FINAL_EXAM_ID } from './examReady';
 import { planModules, type Link } from './links';
 import type { Blueprint } from './types';
 
@@ -31,16 +32,17 @@ export interface PeriodView {
   weight: number;
   modules: ModuleView[];
   // Evaluacion del corte: la app todavia NO permite tomarla; se muestra su estado en el recorrido y su nota si ya existe.
-  exam: { state: ExamState; score: number | null; attempts: number };
+  // ready = false: el profesor todavia no preparo sus preguntas (no se puede presentar y no frena).
+  exam: { state: ExamState; score: number | null; attempts: number; ready: boolean };
   result: PeriodResult;
 }
 
 export interface CourseView {
   periods: PeriodView[];
-  finalExam: { state: ExamState; score: number | null; attempts: number; weight: number };
+  finalExam: { state: ExamState; score: number | null; attempts: number; weight: number; ready: boolean };
   grade: ReturnType<typeof courseGrade>;
   // Lo siguiente que le toca (texto listo para mostrar).
-  next: { kind: 'module' | 'periodExam' | 'finalExam' | 'done' | 'empty'; text: string; nodeId?: string; periodId?: string };
+  next: { kind: 'module' | 'periodExam' | 'waiting' | 'finalExam' | 'done' | 'empty'; text: string; nodeId?: string; periodId?: string };
   totals: { modules: number; mastered: number; pendingContent: number };
 }
 
@@ -52,6 +54,9 @@ export interface StudentInput {
   // Intentos de la evaluacion de cada corte (por id de corte) y de la evaluacion final.
   periodExamAttempts?: ReadonlyMap<string, readonly number[]>;
   finalExamAttempts?: readonly number[];
+  // Ids de cortes (y 'final') sin preguntas aprobadas suficientes.
+  unreadyExams?: ReadonlySet<string>;
+  passedExams?: ReadonlySet<string>;
 }
 
 export function buildCourseView(input: StudentInput): CourseView {
@@ -65,7 +70,7 @@ export function buildCourseView(input: StudentInput): CourseView {
     byNode.set(m.nodeId, real ? input.moduleAttempts.get(real) ?? [] : []);
   }
 
-  const progress = courseProgress(plan, { modules: byNode as Attempts, exams: input.periodExamAttempts, final: input.finalExamAttempts });
+  const progress = courseProgress(plan, { modules: byNode as Attempts, exams: input.periodExamAttempts, final: input.finalExamAttempts, unready: input.unreadyExams, passed: input.passedExams });
   const periods = plan.periods.slice().sort((a, b) => a.order - b.order);
 
   let mastered = 0;
@@ -92,7 +97,7 @@ export function buildCourseView(input: StudentInput): CourseView {
       name: p.name,
       weight: p.weight,
       modules,
-      exam: { state: examState, score: moduleScore(examAttempts), attempts: (examAttempts ?? []).length },
+      exam: { state: examState, score: moduleScore(examAttempts), attempts: (examAttempts ?? []).length, ready: !input.unreadyExams?.has(p.id) },
       result: periodResultOf(p, byNode as Attempts, examAttempts),
     };
   });
@@ -103,14 +108,14 @@ export function buildCourseView(input: StudentInput): CourseView {
 
   return {
     periods: periodViews,
-    finalExam: { state: progress.finalExam, score: finalRes.score, attempts: finalRes.attempts, weight: finalExamWeight(periods) },
+    finalExam: { state: progress.finalExam, score: finalRes.score, attempts: finalRes.attempts, weight: finalExamWeight(periods), ready: !input.unreadyExams?.has(FINAL_EXAM_ID) },
     grade,
-    next: describeNext(plan, progress.next, periodViews, realOf),
+    next: describeNext(plan, progress.next, periodViews, realOf, !input.unreadyExams?.has(FINAL_EXAM_ID)),
     totals: { modules: periodViews.reduce((s, p) => s + p.modules.length, 0), mastered, pendingContent: pending },
   };
 }
 
-function describeNext(plan: Blueprint, next: ReturnType<typeof courseProgress>['next'], periods: PeriodView[], realOf: Map<string, string>): CourseView['next'] {
+function describeNext(plan: Blueprint, next: ReturnType<typeof courseProgress>['next'], periods: PeriodView[], realOf: Map<string, string>, finalReady: boolean): CourseView['next'] {
   if (periods.every((p) => p.modules.length === 0)) return { kind: 'empty', text: 'Este plan todavía no tiene módulos.' };
   if (next.type === 'module') {
     const m = periods.flatMap((p) => p.modules).find((x) => x.nodeId === next.moduleId);
@@ -123,7 +128,11 @@ function describeNext(plan: Blueprint, next: ReturnType<typeof courseProgress>['
     const p = plan.periods.find((x) => x.id === next.periodId);
     return { kind: 'periodExam', text: `Ya dominas los módulos de «${p?.name ?? 'este corte'}»: sigue su evaluación.`, periodId: next.periodId };
   }
-  if (next.type === 'finalExam') return { kind: 'finalExam', text: 'Terminaste todos los cortes: sigue la evaluación final.' };
+  if (next.type === 'waiting') {
+    const p = plan.periods.find((x) => x.id === next.periodId);
+    return { kind: 'waiting', text: `Vas al día: la evaluación de «${p?.name ?? 'un corte'}» aparecerá cuando tu profesor la prepare.`, periodId: next.periodId };
+  }
+  if (next.type === 'finalExam') return { kind: 'finalExam', text: finalReady ? 'Terminaste todos los cortes: sigue la evaluación final.' : 'Terminaste todos los cortes. La evaluación final aparecerá cuando tu profesor la prepare.' };
   return { kind: 'done', text: '¡Completaste el curso!' };
 }
 
