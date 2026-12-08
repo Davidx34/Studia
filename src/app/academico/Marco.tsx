@@ -61,7 +61,7 @@ const GRUPOS: { nombre: string; secciones: Seccion[] }[] = [
   {
     nombre: 'Reportes',
     secciones: [
-      { href: '/academico/reportes', nombre: 'Comparativos', icono: BarChart3 },
+      { href: '/academico/reportes', nombre: 'Reportes gráficos', icono: BarChart3 },
       { href: '/academico/tablero', nombre: 'Estado del colegio', icono: Gauge, roles: ['rector', 'coordinador'] },
       { href: '/academico/coordinacion', nombre: 'Seguimiento', icono: Radar, roles: ['rector', 'coordinador'] },
       { href: '/academico/trazabilidad', nombre: 'Trazabilidad', icono: Route, roles: ['rector', 'coordinador', 'docente'] },
