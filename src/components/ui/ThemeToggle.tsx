@@ -13,15 +13,17 @@ const OPTIONS: { value: ThemePreference; label: string }[] = [
 function apply(preference: ThemePreference) {
   const light = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: light)').matches;
   document.documentElement.setAttribute('data-theme', resolveTheme(preference, light));
+  document.documentElement.setAttribute('data-theme-elegido', '');
 }
 
-// Selector de tema. Es una OPCION: por defecto la app se ve oscura como siempre.
-export function ThemeToggle({ className }: { className?: string }) {
-  const [preference, setPreference] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
+// Selector de tema. Es una OPCION: el estudiante ve la app oscura por defecto; las pantallas de adultos (.soi), clara.
+export function ThemeToggle({ className, porDefecto = DEFAULT_THEME_PREFERENCE }: { className?: string; porDefecto?: ThemePreference }) {
+  const [preference, setPreference] = useState<ThemePreference>(porDefecto);
 
   useEffect(() => {
     try {
-      setPreference(parseThemePreference(localStorage.getItem(THEME_STORAGE_KEY)));
+      const guardada = localStorage.getItem(THEME_STORAGE_KEY);
+      if (guardada !== null) setPreference(parseThemePreference(guardada));
     } catch {
       // sin almacenamiento (ventana privada): se queda el valor por defecto
     }

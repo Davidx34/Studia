@@ -5,11 +5,13 @@ import { categoria, tonoNivel } from '@/lib/academico/colores';
 import { porcentaje, type Nivel } from '@/lib/academico/reportes';
 
 export function Cifra({ titulo, valor, detalle, tono }: { titulo: string; valor: string; detalle: string; tono: number }) {
-  const t = categoria(tono);
   return (
-    <div className={`rounded-2xl border-l-4 bg-surface p-4 shadow-card ${t.borde}`}>
-      <p className="text-sm text-fg-muted">{titulo}</p>
-      <p className={`text-3xl font-bold tabular-nums ${t.texto}`}>{valor}</p>
+    <div className="rounded-2xl border border-line bg-surface p-4 shadow-card">
+      <p className="flex items-center gap-2 text-sm text-fg-muted">
+        <span aria-hidden="true" className={`h-2 w-2 rounded-full ${categoria(tono).solido}`} />
+        {titulo}
+      </p>
+      <p className="text-3xl font-semibold tabular-nums">{valor}</p>
       <p className="text-xs text-fg-muted">{detalle}</p>
     </div>
   );

@@ -43,7 +43,7 @@ export function opcionesIngreso(m: MisRoles): Opcion[] {
     const colegios = Array.from(new Set(personal.map((r) => r.colegio)));
     out.push({
       clave: 'academico',
-      titulo: 'Control académico',
+      titulo: 'SOI',
       detalle: colegios.map((c) => `${c}: ${personal.filter((r) => r.colegio === c).map((r) => NOMBRE_ROL[r.rol]).join(', ')}`).join(' · '),
       href: '/academico',
     });

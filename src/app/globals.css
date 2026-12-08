@@ -82,6 +82,84 @@ html[data-theme="light"] .theme-scope {
   color: rgb(var(--c-fg));
 }
 
+/* SOI: pantallas de ADULTOS (estilo institucional: claro, menu azul oscuro, esquinas discretas). El estudiante no usa esta clase. */
+html .theme-scope.soi {
+  --c-bg: 244 246 249;
+  --c-surface: 255 255 255;
+  --c-surface-2: 237 241 248;
+  --c-line: 226 232 240;
+  --c-line-strong: 100 116 139;
+  --c-fg: 15 23 42;
+  --c-fg-muted: 75 88 110;
+  --c-primary: 29 78 216;
+  --c-primary-text: 29 78 216;
+  --c-on-primary: 255 255 255;
+  --c-accent: 245 158 11;
+  --c-on-accent: 15 23 42;
+  --c-accent-text: 146 64 14;
+  --c-success: 21 128 61;
+  --c-danger: 185 28 28;
+  --c-on-danger: 255 255 255;
+  --c-ring: 29 78 216;
+  --c-cat1: 29 78 216;
+  --c-cat2: 17 94 89;
+  --c-cat3: 146 64 14;
+  --c-cat4: 157 23 77;
+  --c-cat5: 91 33 182;
+  --c-cat6: 154 52 18;
+  --c-n1: 153 27 27;
+  --c-n2: 146 64 14;
+  --c-n3: 29 78 216;
+  --c-n4: 22 101 52;
+  --c-side: 15 30 61;
+  --c-side-fg: 199 210 234;
+  --c-side-strong: 255 255 255;
+  --c-side-on: 31 52 100;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06);
+  color-scheme: light;
+}
+
+/* Oscuro solo si el adulto lo ELIGIO. */
+html[data-theme="dark"][data-theme-elegido] .theme-scope.soi {
+  --c-bg: 2 6 23;
+  --c-surface: 15 23 42;
+  --c-surface-2: 30 41 59;
+  --c-line: 51 65 85;
+  --c-line-strong: 100 116 139;
+  --c-fg: 241 245 249;
+  --c-fg-muted: 148 163 184;
+  --c-primary: 37 99 235;
+  --c-primary-text: 147 197 253;
+  --c-on-primary: 255 255 255;
+  --c-accent: 240 198 116;
+  --c-on-accent: 15 23 42;
+  --c-accent-text: 240 198 116;
+  --c-success: 127 216 168;
+  --c-danger: 243 139 160;
+  --c-on-danger: 15 23 42;
+  --c-ring: 147 197 253;
+  --c-cat1: 147 197 253;
+  --c-cat2: 94 234 212;
+  --c-cat3: 252 211 77;
+  --c-cat4: 249 168 212;
+  --c-cat5: 196 181 253;
+  --c-cat6: 253 186 116;
+  --c-n1: 252 165 165;
+  --c-n2: 252 211 77;
+  --c-n3: 147 197 253;
+  --c-n4: 134 239 172;
+  --c-side: 15 30 61;
+  --c-side-fg: 199 210 234;
+  --c-side-strong: 255 255 255;
+  --c-side-on: 31 52 100;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  color-scheme: dark;
+}
+
+.soi .rounded-2xl { border-radius: 10px; }
+.soi .rounded-xl { border-radius: 8px; }
+.theme-scope.soi :is(aside, #menu-movil) :is(a, button):focus-visible { outline-color: rgb(var(--c-side-strong)); }
+
 /* Foco de teclado visible en TODO control de una pantalla con tema (los minijuegos no definian ninguno). */
 .theme-scope :is(button, a, input, textarea, select, summary, [tabindex]):focus-visible {
   outline: 2px solid rgb(var(--c-ring));

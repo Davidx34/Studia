@@ -21,4 +21,4 @@ export function resolveTheme(preference: ThemePreference, systemPrefersLight: bo
 
 // Script que corre ANTES de pintar (en <head>) para que el tema elegido no parpadee. Es una cadena fija:
 // no incluye nada del usuario salvo lo que lee de su propio localStorage, y solo lo compara.
-export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');var l=t==='light'||(t==='system'&&window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.setAttribute('data-theme',l?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;
+export const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');var l=t==='light'||(t==='system'&&window.matchMedia('(prefers-color-scheme: light)').matches);document.documentElement.setAttribute('data-theme',l?'light':'dark');if(t==='light'||t==='dark'||t==='system')document.documentElement.setAttribute('data-theme-elegido','');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;
