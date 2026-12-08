@@ -41,7 +41,7 @@ const generating =
   async (input) => {
     const bp = goodPlan(input as Brief);
     tweak(bp, input as Brief);
-    return { ok: true, blueprint: bp, issues: checkBlueprint(bp), modelCalls: 3 };
+    return { ok: true, blueprint: bp, issues: checkBlueprint(bp), modelCalls: 3, links: [] };
   };
 
 const run = (gen: GenerateFn, cases: BlueprintGoldenCase[] = BLUEPRINT_GOLDEN) => runBlueprintEval(cases, () => async () => null, { generate: gen });

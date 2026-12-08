@@ -43,7 +43,7 @@ describe('/api/blueprint: cableado', () => {
     expect(idx('checkBrief(body?.brief)')).toBeLessThan(idx('consumeQuota('));
     expect(route).toContain("if (!checked.ok) return fail(400, 'El borrador del curso no es valido.', { errors: checked.errors });");
     expect(idx("if (!checked.ok) return fail(400")).toBeLessThan(idx('consumeQuota('));
-    expect(idx('consumeQuota(')).toBeLessThan(idx('generateBlueprint(checked.brief, callStudyModel)'));
+    expect(idx('consumeQuota(')).toBeLessThan(idx('generateBlueprint(checked.brief, callStudyModel, await loadClassContext('));
     expect(route).toContain("status: 429, headers: { 'Retry-After'");
     const gen = route.slice(idx("if (action === 'generate') {"), idx('const db = supabaseBlueprintDb(admin);'));
     expect(gen).not.toMatch(/saveDraft|insertDraft|\.from\(/);

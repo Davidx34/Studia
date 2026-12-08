@@ -7,6 +7,7 @@ import { supabaseBlueprintDb } from '@/lib/blueprint/storeDb';
 import { saveLinks } from '@/lib/blueprint/linkStore';
 import { supabaseLinkDb } from '@/lib/blueprint/linkStoreDb';
 import { checkBrief, generateBlueprint } from '@/lib/blueprint/generate';
+import { loadClassContext } from '@/lib/blueprint/classContext';
 import { callStudyModel, hasStudyProvider } from '@/lib/study/generate';
 import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody } from '@/lib/security/rateLimit';
 
@@ -56,9 +57,10 @@ export async function POST(req: NextRequest) {
       if (!checked.ok) return fail(400, 'El borrador del curso no es valido.', { errors: checked.errors });
       const quota = await consumeQuota((fn, args) => admin.rpc(fn, args), user.id, QUOTA_POLICIES.blueprintGenerate);
       if (!quota.allowed) return NextResponse.json(quotaDeniedBody(quota.retryAfterSeconds, 'generar el plan del curso'), { status: 429, headers: { 'Retry-After': String(quota.retryAfterSeconds) } });
-      const g = await generateBlueprint(checked.brief, callStudyModel);
+      // Lo que la clase ya tiene (materiales, guia, examen, modulos): lo lee el servidor, el plan se apoya en eso y sale ya enlazado con los modulos reales.
+      const g = await generateBlueprint(checked.brief, callStudyModel, await loadClassContext(admin, classroomId));
       if (!g.ok) return fail(g.reason === 'noResponse' ? 503 : 502, g.reason === 'invalid' ? 'El borrador del curso no es valido.' : g.message);
-      return NextResponse.json({ ok: true, blueprint: g.blueprint, issues: g.issues, publishable: isPublishable(g.issues) });
+      return NextResponse.json({ ok: true, blueprint: g.blueprint, issues: g.issues, publishable: isPublishable(g.issues), links: g.links });
     }
 
     const db = supabaseBlueprintDb(admin);

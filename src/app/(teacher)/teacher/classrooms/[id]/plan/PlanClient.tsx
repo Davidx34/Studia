@@ -47,6 +47,8 @@ export default function PlanClient({ classroomId, className, draft, published: p
   const [busy, setBusy] = useState<null | 'generate' | 'save' | 'publish'>(null);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string; list?: string[] } | null>(draft && !initial ? { tone: 'error', text: 'El borrador guardado no se pudo leer. Empieza uno nuevo.' } : null);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  // Enlaces que trae el plan que la IA desarrollo (sus modulos YA son los de la clase): se guardan solos al guardar el borrador.
+  const [pendingLinks, setPendingLinks] = useState<PlanLink[]>([]);
 
   // Borrador del curso (para la IA).
   const [title, setTitle] = useState(className);
@@ -87,8 +89,10 @@ export default function PlanClient({ classroomId, className, draft, published: p
       return;
     }
     setPlan(bp);
+    setPendingLinks(Array.isArray(r.data.links) ? (r.data.links as PlanLink[]) : []);
     setDirty(true);
-    setNotice({ tone: 'ok', text: 'Plan desarrollado por la IA. Es un BORRADOR sin guardar: revisalo, corrige lo que haga falta y guardalo.' });
+    const n = Array.isArray(r.data.links) ? r.data.links.length : 0;
+    setNotice({ tone: 'ok', text: `Plan desarrollado por la IA${n > 0 ? `, sobre los ${n} modulos que ya tiene tu clase` : ''}. Es un BORRADOR sin guardar: revisalo, corrige lo que haga falta y guardalo.` });
   };
 
   const save = async () => {
@@ -103,7 +107,19 @@ export default function PlanClient({ classroomId, className, draft, published: p
     }
     setSavedVersion(r.data.version);
     setDirty(false);
-    setNotice({ tone: 'ok', text: r.data.publishable ? 'Borrador guardado. Ya cumple las reglas: puedes publicarlo.' : 'Borrador guardado. Todavia le faltan cosas para poder publicarlo (abajo).' });
+    // Los modulos que la IA tomo de la clase se enlazan solos (solo los que siguen en el plan tras tus ediciones).
+    const toLink = relevantLinks(plan, pendingLinks);
+    let linked = false;
+    if (toLink.length > 0) {
+      const l = await call({ action: 'saveLinks', classroomId, links: toLink });
+      if (l.ok) {
+        setDraftLinks(toLink);
+        linked = true;
+      }
+    }
+    setPendingLinks([]);
+    const base = r.data.publishable ? 'Borrador guardado. Ya cumple las reglas: puedes publicarlo.' : 'Borrador guardado. Todavia le faltan cosas para poder publicarlo (abajo).';
+    setNotice({ tone: 'ok', text: linked ? `${base} Sus modulos ya quedaron enlazados con los de tu clase.` : base });
   };
 
   const publish = async () => {
@@ -130,6 +146,7 @@ export default function PlanClient({ classroomId, className, draft, published: p
     if (!bp) return;
     setPlan(bp);
     setDraftLinks([]);
+    setPendingLinks([]);
     setDirty(true);
     setNotice({ tone: 'ok', text: 'Editando una copia del plan publicado. Al guardar se crea una version nueva; el publicado no cambia hasta que publiques la nueva.' });
   };
@@ -217,6 +234,11 @@ export default function PlanClient({ classroomId, className, draft, published: p
             <textarea id="plan-outcomes" rows={4} value={outcomesText} onChange={(e) => setOutcomesText(e.target.value)} className={INPUT} placeholder={'Si no las escribes, la IA las propone.\nExplica la elasticidad de la demanda\nCalcula el equilibrio de mercado'} />
           </div>
           <p className="text-sm text-fg-muted">Los cortes pesan lo mismo al principio; los ajustas despues. La IA no decide cuantos cortes hay ni cuanto pesa cada uno.</p>
+          <p className="text-sm text-fg-muted">
+            {modules.length > 0
+              ? `Tu clase ya tiene ${modules.length} ${modules.length === 1 ? 'modulo' : 'modulos'}: la IA los repartira entre los cortes y los dejara enlazados. Tambien se apoya en los temas de tus materiales, la guia y el examen final si los confirmaste.`
+              : 'La IA se apoya en los temas de tus materiales, la guia y el examen final si los confirmaste. Cuando generes el mapa de modulos, vuelve aqui para que el plan los use.'}
+          </p>
           <div className="flex flex-wrap gap-2">
             <Button onClick={generate} loading={busy === 'generate'} disabled={!title.trim() || busy !== null}>
               {busy === 'generate' ? <Loader2 aria-hidden="true" className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Sparkles aria-hidden="true" className="h-4 w-4" />}
@@ -227,6 +249,7 @@ export default function PlanClient({ classroomId, className, draft, published: p
               disabled={busy !== null}
               onClick={() => {
                 setPlan(emptyBlueprint());
+                setPendingLinks([]);
                 setDirty(true);
                 setNotice(null);
               }}
