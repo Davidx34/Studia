@@ -273,8 +273,30 @@ export function parseChain(raw: string | undefined): Candidate[] {
     .filter((c): c is Candidate => !!c && !!c.model && BY_ID.has(c.provider));
 }
 
+// MODO SOLO GEMINI (AI_GEMINI_ONLY=1, y solo con llave de Gemini): todas las tareas de texto usan unicamente modelos de Gemini; nada baja a Cohere, Groq ni los demas.
+// Motivo: el respaldo daba respuestas de menor calidad sin que el profesor lo notara. A cambio, si Gemini no responde, la tarea falla con aviso en vez de degradarse: por eso en este modo el
+// router reintenta 2 veces al mismo modelo antes de pasar al siguiente de Gemini. NO toca los embeddings (cambiar de proveedor obliga a recalcular todo el material). Reversible: quitar la variable.
+export const geminiOnly = (env: Env = process.env): boolean => env.AI_GEMINI_ONLY?.trim() === '1' && !!env.GEMINI_API_KEY?.trim();
+
+const FLASH: Candidate = { provider: 'gemini', model: 'gemini-3.5-flash' };
+const FLASH_LITE: Candidate = { provider: 'gemini', model: 'gemini-3.5-flash-lite' };
+const FLASH_LITE_31: Candidate = { provider: 'gemini', model: 'gemini-3.1-flash-lite' };
+
+// Orden en modo solo Gemini: el modelo de mejor calidad primero (medido el 2026-11-30: generar preguntas, Flash 96 % aprobadas y Flash-Lite 79 %); el mas pequeno solo de respaldo.
+export const GEMINI_ONLY_CHAINS: Record<AiTask, Candidate[]> = {
+  generation: [FLASH, FLASH_LITE],
+  judge: [FLASH, FLASH_LITE],
+  analysis: [FLASH_LITE, FLASH_LITE_31, FLASH],
+  study: [FLASH, FLASH_LITE],
+};
+
 // Cadena efectiva de una tarea: la del entorno si existe, si no la de por defecto; y SOLO con proveedores activos.
 export function chainFor(task: AiTask, env: Env = process.env): Candidate[] {
+  if (geminiOnly(env)) {
+    // AI_CHAIN_<TAREA> se respeta, pero solo sus candidatos de Gemini.
+    const mine = parseChain(env[`AI_CHAIN_${task.toUpperCase()}`]).filter((c) => c.provider === 'gemini');
+    return (mine.length > 0 ? mine : GEMINI_ONLY_CHAINS[task]).filter((c) => !!BY_ID.get(c.provider) && isProviderConfigured(BY_ID.get(c.provider)!, env));
+  }
   const fromEnv = parseChain(env[`AI_CHAIN_${task.toUpperCase()}`]);
   const base = fromEnv.length > 0 ? fromEnv : defaultChain(task, env);
   return base.filter((c) => {
@@ -287,6 +309,7 @@ export function chainFor(task: AiTask, env: Env = process.env): Candidate[] {
 // cadena, se respeta su lugar). Cohere no esta en las cadenas por defecto porque su lugar depende de quien llama.
 export function chainWithCohere(task: AiTask, position: 'first' | 'last', env: Env = process.env): Candidate[] {
   const base = chainFor(task, env);
+  if (geminiOnly(env)) return base; // solo Gemini: Cohere no entra
   if (!env.COHERE_API_KEY || base.some((c) => c.provider === 'cohere')) return base;
   const co = cohereCandidate(env);
   return position === 'first' ? [co, ...base] : [...base, co];
