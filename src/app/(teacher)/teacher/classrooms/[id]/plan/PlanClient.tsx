@@ -106,9 +106,8 @@ export default function PlanClient({ classroomId, className, draft, published: p
       setNotice({ tone: 'error', text: r.data?.error ?? 'No se pudo guardar.', list: Array.isArray(r.data?.errors) ? r.data.errors : undefined });
       return;
     }
-    setSavedVersion(r.data.version);
-    setDirty(false);
     // Los modulos que la IA tomo de la clase se enlazan solos (solo los que siguen en el plan tras tus ediciones).
+    // Se guardan ANTES de fijar la version guardada: el panel de enlaces nace con esa version y lee los enlaces en ese momento.
     const toLink = relevantLinks(plan, pendingLinks);
     let linked = false;
     if (toLink.length > 0) {
@@ -119,6 +118,8 @@ export default function PlanClient({ classroomId, className, draft, published: p
       }
     }
     setPendingLinks([]);
+    setSavedVersion(r.data.version);
+    setDirty(false);
     const base = r.data.publishable ? 'Borrador guardado. Ya cumple las reglas: puedes publicarlo.' : 'Borrador guardado. Todavia le faltan cosas para poder publicarlo (abajo).';
     setNotice({ tone: 'ok', text: linked ? `${base} Sus modulos ya quedaron enlazados con los de tu clase.` : base });
   };
