@@ -14,7 +14,8 @@ import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody } from '@/lib/security/ra
 // Guardar el borrador del plan del curso y publicarlo. SOLO el profesor DUEÑO de la clase (cualquier otro recibe 404). El navegador no escribe estas tablas (migracion 085): aqui se
 // comprueba la sesion y la propiedad, se valida todo el documento y recien entonces se escribe con la llave de servicio. Leer el plan NO pasa por aqui: lo hace el navegador con su sesion
 // y la RLS (el profesor ve sus versiones; el estudiante, solo el publicado de sus clases).
-export const maxDuration = 120;
+// Desarrollar el plan hace 4 llamadas seguidas a la IA; solo con Gemini tarda ~2 minutos y 120 s daba 504 (visto en produccion). Igual que las demas rutas de IA.
+export const maxDuration = 300;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_CHARS = 500_000;
