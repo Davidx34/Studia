@@ -98,7 +98,7 @@ export default async function StudentClassPage({ params }: { params: { id: strin
     try {
       const data = await loadCourseData({ db: supabase, admin: hasServiceRoleKey() ? createAdminSupabase() : null, classroomId: params.id, studentId: user.id });
       if (data.status === 'ok') {
-        const view = buildCourseView({ plan: data.plan, links: data.links, moduleAttempts: data.moduleAttempts, periodExamAttempts: data.periodExamAttempts, finalExamAttempts: data.finalExamAttempts });
+        const view = buildCourseView({ plan: data.plan, links: data.links, moduleAttempts: data.moduleAttempts, periodExamAttempts: data.periodExamAttempts, finalExamAttempts: data.finalExamAttempts, unreadyExams: data.unreadyExams, passedExams: data.passedExams });
         planState = { view, scoresAvailable: data.scoresAvailable };
       }
     } catch (e) {

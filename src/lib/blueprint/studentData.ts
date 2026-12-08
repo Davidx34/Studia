@@ -4,6 +4,8 @@
 // Un enlace a un modulo que el estudiante no ve (inactivo o ajeno) no cuenta: el modulo del plan queda "pendiente de contenido".
 
 import { parseBlueprint } from './parse';
+import { supabaseBankDb } from './examBankDb';
+import { passedExams, unreadyExams } from './examReady';
 import type { Link } from './links';
 import type { Blueprint } from './types';
 
@@ -22,6 +24,10 @@ export type CourseData =
       finalExamAttempts: number[];
       // false = no se pudieron leer los intentos de las lecciones (sin llave de servicio): se muestran los modulos pero sin notas.
       scoresAvailable: boolean;
+      // Cortes (y 'final') cuya evaluacion no se puede presentar todavia. Si no se pudo leer el banco queda vacio (se exige la evaluacion, como siempre).
+      unreadyExams?: Set<string>;
+      // Cortes que el estudiante paso mientras su evaluacion no existia.
+      passedExams?: Set<string>;
     };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -50,6 +56,7 @@ export async function loadCourseData(args: { db: any; admin: any | null; classro
   // Intentos de las lecciones TERMINADAS del estudiante, solo de los modulos enlazados.
   const moduleAttempts = new Map<string, number[]>();
   let scoresAvailable = false;
+  const firstFinished = new Map<string, string>();
   if (admin && links.length > 0) {
     const { data: rows, error } = await admin
       .from('lesson_attempts')
@@ -60,7 +67,8 @@ export async function loadCourseData(args: { db: any; admin: any | null; classro
       .order('finished_at', { ascending: true });
     if (!error) {
       scoresAvailable = true;
-      for (const r of (rows ?? []) as { module_id: string; score_percent: number | null }[]) {
+      for (const r of (rows ?? []) as { module_id: string; score_percent: number | null; finished_at?: string | null }[]) {
+        if (r.finished_at && !firstFinished.has(r.module_id)) firstFinished.set(r.module_id, r.finished_at);
         if (!validScore(r.score_percent)) continue;
         const list = moduleAttempts.get(r.module_id) ?? [];
         list.push(r.score_percent);
@@ -82,5 +90,18 @@ export async function loadCourseData(args: { db: any; admin: any | null; classro
     else if (e.kind === 'period' && e.period_id) periodExamAttempts.set(e.period_id, [...(periodExamAttempts.get(e.period_id) ?? []), s]);
   }
 
-  return { status: 'ok', plan: parsed.blueprint, version: bps[0].version, links, realTitles, moduleAttempts, periodExamAttempts, finalExamAttempts, scoresAvailable };
+  let unready = new Set<string>();
+  let passed = new Set<string>();
+  if (admin && links.length > 0) {
+    try {
+      const bank = await supabaseBankDb(admin).listQuestions(bps[0].id);
+      unready = unreadyExams(parsed.blueprint, bank);
+      const startedAt = new Map(links.flatMap((l) => (firstFinished.has(l.moduleId) ? [[l.nodeId, firstFinished.get(l.moduleId)!] as [string, string]] : [])));
+      passed = passedExams(parsed.blueprint, bank, startedAt);
+    } catch (e) {
+      console.warn('[course-exams] no se pudo leer el banco:', e instanceof Error ? e.message : 'desconocido');
+    }
+  }
+
+  return { status: 'ok', unreadyExams: unready, passedExams: passed, plan: parsed.blueprint, version: bps[0].version, links, realTitles, moduleAttempts, periodExamAttempts, finalExamAttempts, scoresAvailable };
 }

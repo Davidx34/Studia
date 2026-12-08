@@ -15,6 +15,7 @@ const EXAM_STATE: Record<ExamState, string> = {
   available: 'Desbloqueada',
   mastered: 'Dominada',
 };
+const NOT_READY = 'Pendiente: tu profesor todavía no la ha preparado. No te frena para seguir.';
 
 const fmt = (n: number | null) => (n === null ? '—' : `${Math.round(n * 10) / 10} %`);
 const linkBtn =
@@ -99,10 +100,10 @@ export function CourseJourney({ view, className, version, scoresAvailable, class
             })}
           </ul>
           <p className="rounded-xl border border-dashed border-line p-3 text-sm text-fg-muted">
-            <span className="font-semibold text-fg">Evaluación del corte</span> (vale 30 % del corte): {EXAM_STATE[p.exam.state]}
+            <span className="font-semibold text-fg">Evaluación del corte</span> (vale 30 % del corte): {p.exam.state === 'available' && !p.exam.ready ? NOT_READY : EXAM_STATE[p.exam.state]}
             {p.exam.attempts > 0 && ` · ${p.exam.attempts} ${p.exam.attempts === 1 ? 'intento' : 'intentos'} · nota ${fmt(p.exam.score)}`}
           </p>
-          {p.exam.state === 'available' && classroomId && (
+          {p.exam.state === 'available' && p.exam.ready && classroomId && (
             <Link href={`/my-classes/${classroomId}/course/exam/${p.id}`} className={`${linkBtn} bg-primary text-on-primary hover:brightness-110`}>
               <Play aria-hidden="true" className="h-4 w-4" /> {p.exam.attempts > 0 ? 'Volver a intentar la evaluación' : 'Presentar la evaluación'}
               <span className="sr-only"> del corte {p.name}</span>
@@ -114,10 +115,10 @@ export function CourseJourney({ view, className, version, scoresAvailable, class
       <section aria-label="Evaluación final" className="space-y-2">
         <h2 className="text-xl font-bold text-fg">Evaluación final</h2>
         <p className="rounded-xl border border-dashed border-line p-3 text-sm text-fg-muted">
-          Comprueba todo el curso y vale medio corte ({share(view.finalExam.weight)} % del curso): {view.finalExam.state === 'locked' ? 'se desbloquea al terminar todos los cortes' : EXAM_STATE[view.finalExam.state]}
+          Comprueba todo el curso y vale medio corte ({share(view.finalExam.weight)} % del curso): {view.finalExam.state === 'locked' ? 'se desbloquea al terminar todos los cortes' : view.finalExam.state === 'available' && !view.finalExam.ready ? 'Pendiente: tu profesor todavía no la ha preparado.' : EXAM_STATE[view.finalExam.state]}
           {view.finalExam.attempts > 0 && ` · ${view.finalExam.attempts} ${view.finalExam.attempts === 1 ? 'intento' : 'intentos'} · nota ${fmt(view.finalExam.score)}`}
         </p>
-        {view.finalExam.state === 'available' && classroomId && (
+        {view.finalExam.state === 'available' && view.finalExam.ready && classroomId && (
           <Link href={`/my-classes/${classroomId}/course/exam/final`} className={`${linkBtn} bg-primary text-on-primary hover:brightness-110`}>
             <Play aria-hidden="true" className="h-4 w-4" /> {view.finalExam.attempts > 0 ? 'Volver a intentar la evaluación final' : 'Presentar la evaluación final'}
           </Link>

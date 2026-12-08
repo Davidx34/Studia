@@ -8,6 +8,7 @@ import { saveLinks } from '@/lib/blueprint/linkStore';
 import { supabaseLinkDb } from '@/lib/blueprint/linkStoreDb';
 import { checkBrief, generateBlueprint } from '@/lib/blueprint/generate';
 import { loadClassContext } from '@/lib/blueprint/classContext';
+import { loadUnreadyExamNames } from '@/lib/blueprint/examReadyDb';
 import { callStudyModel, hasStudyProvider } from '@/lib/study/generate';
 import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody } from '@/lib/security/rateLimit';
 
@@ -76,7 +77,7 @@ export async function POST(req: NextRequest) {
     if (action === 'save') {
       const r = await saveDraft(db, { classroomId, teacherId: user.id }, body?.blueprint);
       if (!r.ok) return fail(r.status, 'El plan no es valido.', { errors: r.errors });
-      return NextResponse.json({ ok: true, version: r.version, created: r.created, publishable: r.publishable, issues: r.issues });
+      return NextResponse.json({ ok: true, version: r.version, created: r.created, publishable: r.publishable, issues: r.issues, examsMissing: await loadUnreadyExamNames(admin, classroomId, 'draft') });
     }
 
     const r = await publishDraft(db, { classroomId }, supabaseLinkDb(admin));

@@ -45,7 +45,7 @@ export default async function StudentCoursePage({ params }: { params: { id: stri
     );
   }
 
-  const view = buildCourseView({ plan: data.plan, links: data.links, moduleAttempts: data.moduleAttempts, periodExamAttempts: data.periodExamAttempts, finalExamAttempts: data.finalExamAttempts });
+  const view = buildCourseView({ plan: data.plan, links: data.links, moduleAttempts: data.moduleAttempts, periodExamAttempts: data.periodExamAttempts, finalExamAttempts: data.finalExamAttempts, unreadyExams: data.unreadyExams, passedExams: data.passedExams });
   return (
     <div className="theme-scope space-y-4">
       {back}

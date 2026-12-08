@@ -3,7 +3,7 @@
 
 import type { BankDb, BankRow } from './examBank';
 
-const COLUMNS = 'id, outcome_id, node_id, type, q, opts, ok, answers, keywords, pairs, exp, source_material_id, source_chunk, source_quote, review_status, judge_verdict, judge_problems';
+const COLUMNS = 'id, outcome_id, node_id, type, q, opts, ok, answers, keywords, pairs, exp, source_material_id, source_chunk, source_quote, review_status, reviewed_at, judge_verdict, judge_problems';
 
 export function supabaseBankDb(admin: any): BankDb {
   return {

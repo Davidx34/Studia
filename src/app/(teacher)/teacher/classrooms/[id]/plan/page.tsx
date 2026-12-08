@@ -1,5 +1,6 @@
 import { redirect } from 'next/navigation';
 import { createServerSupabase } from '@/lib/supabase/server';
+import { loadUnreadyExamNames } from '@/lib/blueprint/examReadyDb';
 import PlanClient, { type StoredPlan } from './PlanClient';
 import type { Link, RealModule } from '@/lib/blueprint/links';
 
@@ -32,6 +33,9 @@ export default async function TeacherPlanPage({ params }: { params: { id: string
     return bp ? ((linkRows ?? []) as { blueprint_id: string; node_id: string; content_module_id: string }[]).filter((l) => l.blueprint_id === bp.id).map((l) => ({ nodeId: l.node_id, moduleId: l.content_module_id })) : [];
   };
 
+  // Aviso: que evaluaciones del plan (borrador, o el publicado) aun no tienen preguntas aprobadas.
+  const examsMissing = await loadUnreadyExamNames(db, params.id, list.some((x) => x.status === 'draft') ? 'draft' : 'published');
+
   return (
     <PlanClient
       classroomId={params.id}
@@ -42,6 +46,7 @@ export default async function TeacherPlanPage({ params }: { params: { id: string
       modules={modules}
       draftLinks={linksOf('draft')}
       publishedLinks={linksOf('published')}
+      examsMissing={examsMissing}
     />
   );
 }
