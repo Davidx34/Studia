@@ -47,6 +47,7 @@ export default function PlanClient({ classroomId, className, draft, published: p
   const [busy, setBusy] = useState<null | 'generate' | 'save' | 'publish'>(null);
   const [notice, setNotice] = useState<{ tone: 'ok' | 'error'; text: string; list?: string[] } | null>(draft && !initial ? { tone: 'error', text: 'El borrador guardado no se pudo leer. Empieza uno nuevo.' } : null);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   // Enlaces que trae el plan que la IA desarrollo (sus modulos YA son los de la clase): se guardan solos al guardar el borrador.
   const [pendingLinks, setPendingLinks] = useState<PlanLink[]>([]);
 
@@ -139,6 +140,18 @@ export default function PlanClient({ classroomId, className, draft, published: p
     setDirty(false);
     setPlan(null);
     setNotice({ tone: 'ok', text: `Plan version ${r.data.version} publicado.` });
+  };
+
+  // Vuelve al formulario para desarrollar un plan nuevo. No borra nada del servidor: el borrador guardado se reemplaza cuando guardes el nuevo.
+  const discardDraft = () => {
+    setPlan(null);
+    setSavedVersion(null);
+    setDirty(false);
+    setPendingLinks([]);
+    setDraftLinks([]);
+    setConfirmDiscard(false);
+    setConfirmPublish(false);
+    setNotice({ tone: 'ok', text: 'Borrador descartado. Desarrolla uno nuevo; el guardado anterior se reemplaza cuando guardes el nuevo.' });
   };
 
   const startFromPublished = () => {
@@ -435,6 +448,20 @@ export default function PlanClient({ classroomId, className, draft, published: p
                   </Button>
                   <Button variant="ghost" disabled={busy !== null} onClick={() => setConfirmPublish(false)}>
                     Cancelar
+                  </Button>
+                </>
+              )}
+              {!confirmDiscard ? (
+                <Button variant="secondary" disabled={busy !== null} onClick={() => setConfirmDiscard(true)}>
+                  Descartar y empezar de nuevo
+                </Button>
+              ) : (
+                <>
+                  <Button variant="secondary" disabled={busy !== null} onClick={discardDraft}>
+                    Si, descartar este borrador
+                  </Button>
+                  <Button variant="ghost" disabled={busy !== null} onClick={() => setConfirmDiscard(false)}>
+                    No descartar
                   </Button>
                 </>
               )}
