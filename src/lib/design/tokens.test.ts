@@ -19,6 +19,9 @@ const lightBlock = css.slice(css.indexOf('html[data-theme="light"] .theme-scope 
 const dark = vars(darkBlock);
 const light = vars(lightBlock);
 
+const soiClaro = vars(css.slice(css.indexOf('html .theme-scope.soi {'), css.indexOf('/* Oscuro solo si el adulto')));
+const soiOscuro = vars(css.slice(css.indexOf('html[data-theme="dark"][data-theme-elegido] .theme-scope.soi {'), css.indexOf('.soi .rounded-2xl')));
+
 function luminance([r, g, b]: [number, number, number]): number {
   const f = (v: number) => {
     const s = v / 255;
@@ -54,6 +57,8 @@ const TEXT_PAIRS: [string, string][] = [
 describe.each([
   ['oscuro', dark],
   ['claro', light],
+  ['SOI claro', soiClaro],
+  ['SOI oscuro', soiOscuro],
 ])('contraste del tema %s', (_name, t) => {
   it('define todos los tokens', () => {
     for (const k of ['bg', 'surface', 'surface-2', 'line', 'line-strong', 'fg', 'fg-muted', 'primary', 'primary-text', 'on-primary', 'accent', 'on-accent', 'accent-text', 'success', 'danger', 'on-danger', 'ring']) {
@@ -68,6 +73,12 @@ describe.each([
   it('el borde de un campo (line-strong) y el anillo de foco son visibles: al menos 3:1', () => {
     expect(contrast(t['line-strong'], t['surface-2'])).toBeGreaterThanOrEqual(3);
     expect(contrast(t['ring'], t['bg'])).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe('menu lateral del SOI', () => {
+  it.each([['claro', soiClaro], ['oscuro', soiOscuro]])('texto legible sobre el menu (%s)', (_n, t) => {
+    for (const [fg, bg] of [['side-fg', 'side'], ['side-fg', 'side-on'], ['side-strong', 'side'], ['side-strong', 'side-on']]) expect(contrast(t[fg], t[bg]), `${fg} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
   });
 });
 

@@ -41,11 +41,9 @@ export default function FamiliaPage() {
   const color = hijo?.institucion.color;
 
   return (
-    <div className="theme-scope min-h-dvh bg-bg text-fg">
+    <div className="theme-scope soi min-h-dvh bg-bg text-fg">
       <header className="border-b border-line bg-surface">
-        <div aria-hidden="true" className="flex h-1.5" style={color ? { background: color } : undefined}>
-          {!color && [0, 1, 2, 3, 4, 5].map((i) => <span key={i} className={`flex-1 ${categoria(i).solido}`} />)}
-        </div>
+        <div aria-hidden="true" className="h-1 bg-primary" style={color ? { background: color } : undefined} />
         <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3 px-4 py-3">
           {hijo?.institucion.logo_url ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -60,7 +58,7 @@ export default function FamiliaPage() {
             <p className="text-xs text-fg-muted">Portal de familias · Stud.ia</p>
           </div>
           <CambiarRol />
-          <ThemeToggle />
+          <ThemeToggle porDefecto="light" />
           <LogoutButton />
         </div>
       </header>
