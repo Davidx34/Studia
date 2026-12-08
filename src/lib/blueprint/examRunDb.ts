@@ -55,6 +55,10 @@ export function supabaseRunDb(admin: any): RunDb {
       }
       throw new Error(`run.close: ${msg || 'error'}`);
     },
+    async saveAnswers(row) {
+      const { error } = await admin.from('exam_session_answers').insert({ session_id: row.sessionId, classroom_id: row.classroomId, student_id: row.studentId, answers: row.answers, ai_accepted: row.aiAccepted });
+      if (error) throw new Error(`run.answers: ${error.message ?? 'error'}`);
+    },
     async materialNames(materialIds) {
       if (materialIds.length === 0) return new Map();
       const { data, error } = await admin.from('teaching_materials').select('id, filename').in('id', materialIds);

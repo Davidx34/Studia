@@ -119,6 +119,21 @@ export interface GradedExam {
 // Califica lo que contesto el estudiante contra las preguntas que SE LE SERVIRON (rows, en orden) y su barajado. `answers` es un objeto {idDePregunta: respuesta} con la forma de cada tipo:
 //   multiple_choice {selectedIndex} (posicion en lo que VIO) · true_false {selected} · fill_blank / short_answer {text} · match {defs} (el texto de la definicion conectada a cada termino).
 // Lo que falta o no tiene la forma esperada cuenta como INCORRECTO (nunca tira ni regala puntos); los ids que no son del examen se ignoran.
+export const percentOf = (correct: number, total: number): number => (total === 0 ? 0 : Math.round((correct / total) * 10000) / 100);
+
+// Solo lo escrito a mano (respuesta corta y completar), recortado: es lo que el profesor necesita leer.
+export function writtenAnswers(rows: readonly BankRow[], answers: unknown): Record<string, string> {
+  const given = answers && typeof answers === 'object' && !Array.isArray(answers) ? (answers as Record<string, unknown>) : {};
+  const out: Record<string, string> = {};
+  for (const row of rows) {
+    if (row.type !== 'short_answer' && row.type !== 'fill_blank') continue;
+    const a = Object.prototype.hasOwnProperty.call(given, row.id) ? given[row.id] : undefined;
+    const text = a && typeof a === 'object' ? (a as { text?: unknown }).text : undefined;
+    if (typeof text === 'string' && text.trim()) out[row.id] = text.trim().slice(0, 600);
+  }
+  return out;
+}
+
 export function gradeSession(args: { rows: readonly BankRow[]; layout: SessionLayout; answers: unknown }): GradedExam {
   const given = args.answers && typeof args.answers === 'object' && !Array.isArray(args.answers) ? (args.answers as Record<string, unknown>) : {};
   const results: Record<string, boolean> = {};
@@ -141,7 +156,7 @@ export function gradeSession(args: { rows: readonly BankRow[]; layout: SessionLa
   }
   const total = args.rows.length;
   const correct = Object.values(results).filter(Boolean).length;
-  return { results, correct, total, scorePercent: total === 0 ? 0 : Math.round((correct / total) * 10000) / 100 };
+  return { results, correct, total, scorePercent: percentOf(correct, total) };
 }
 
 // La fila del banco como pregunta servida, para armar la retroalimentacion.

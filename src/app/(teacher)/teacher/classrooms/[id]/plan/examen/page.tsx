@@ -51,6 +51,9 @@ export default async function ExamBankPage({ params }: { params: { id: string } 
         <p className="text-fg-muted">
           {classroom.name} · plan v{target.version} ({target.status === 'draft' ? 'borrador' : 'publicado'}). La IA propone; solo las preguntas que apruebes entran a un examen.
         </p>
+        <Link href={`/teacher/classrooms/${params.id}/plan/examen/respuestas`} className="text-sm text-primary underline underline-offset-2">
+          Ver lo que escribieron los estudiantes
+        </Link>
       </header>
       <ExamBankClient
         classroomId={params.id}

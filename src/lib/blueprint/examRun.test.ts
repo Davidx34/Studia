@@ -538,7 +538,7 @@ describe('ruta /api/exam', () => {
     expect(idx("fail(401")).toBeLessThan(idx('createAdminSupabase()'));
   });
   it('el estudiante sale de la sesion, nunca del cuerpo', () => {
-    expect(route).toContain('const ctx = { studentId: user.id };');
+    expect(route).toContain('const ctx = { studentId: user.id, review: reviewShortAnswer };');
     expect(route).not.toMatch(/body\??\.(studentId|student_id|userId|score|results|scorePercent|attempt)/);
   });
   it('los ids se validan ANTES del cupo y el cupo ANTES de tocar el flujo', () => {
@@ -559,5 +559,41 @@ describe('ruta /api/exam', () => {
     expect(route).toContain("return fail(500, 'Error inesperado.');");
     expect(route).not.toMatch(/fail\(500,[^)]*\be\b/);
     expect(route).toContain('if (!hasServiceRoleKey()) return fail(503, MISSING_SERVICE_KEY_MESSAGE);');
+  });
+});
+
+describe('respuesta corta: segunda revision y lo que se guarda', () => {
+  const deliver = async (over: Record<string, unknown>, db: Partial<RunDb> = {}) => {
+    const m = memory();
+    Object.assign(m.db, db);
+    const started = must(await beginExam(m.db, ctx(), START));
+    const answers = play(started.questions, m.rows, ['b4']);
+    const r = must(await submitExam(m.db, ctx(over), { sessionId: started.sessionId, answers }));
+    return { m, r, started };
+  };
+
+  it('la IA puede subir a correcta una respuesta corta, y la nota se recalcula', async () => {
+    const { m, r, started } = await deliver({ review: async () => true });
+    expect(r.scorePercent).toBe(100);
+    expect(m.sessions[0].results?.b4).toBe(true);
+    expect(started.questions.some((q) => q.id === 'b4')).toBe(true);
+  });
+
+  it('sin revision, o si dice que no, queda mal y solo revisa lo que fallo', async () => {
+    const asked: string[] = [];
+    const { m, r } = await deliver({ review: async (_k: unknown, a: string) => (asked.push(a), false) });
+    expect(r.scorePercent).toBeLessThan(100);
+    expect(m.sessions[0].results?.b4).toBe(false);
+    expect(asked).toEqual(['nada']);
+    expect((await deliver({})).m.sessions[0].results?.b4).toBe(false);
+  });
+
+  it('guarda SOLO lo escrito, y si guardarlo falla la entrega no se pierde', async () => {
+    const saved: unknown[] = [];
+    await deliver({ review: async () => true }, { saveAnswers: async (row) => void saved.push(row) });
+    expect(saved).toMatchObject([{ studentId: STUDENT, classroomId: CLS, aiAccepted: ['b4'] }]);
+    expect(Object.keys((saved[0] as { answers: object }).answers).sort()).toEqual(['a4', 'b4']);
+    const { r } = await deliver({}, { saveAnswers: async () => Promise.reject(new Error('sin tabla')) });
+    expect(r.ok).toBe(true);
   });
 });
