@@ -3,10 +3,11 @@
 // Reportes graficos del SOI: plantillas, filtros, bloques que se activan o se quitan, detalle al tocar una barra, PDF (impresion) y Excel (CSV).
 // El alcance (que cursos y que estudiantes) lo decide la base segun el rol.
 import { Fragment, useEffect, useRef, useState } from 'react';
-import { BLOQUES, FIRMAS, PLANTILLAS, aplanar, cargarNotasReporte, conclusiones, filtrar, leerPlantillas, pctReprobadas, porEstudiante, promedio, type Bloque, type Nota, type Plantilla } from '@/lib/academico/reporteGrafico';
+import { agruparPor, BLOQUES, FIRMAS, PLANTILLAS, aplanar, cargarNotasReporte, conclusiones, filtrar, leerPlantillas, pctReprobadas, porEstudiante, promedio, type Bloque, type Nota, type Plantilla } from '@/lib/academico/reporteGrafico';
 import { aCsv } from '@/lib/academico/reportes';
 import { useColegio } from '../Marco';
-import { Barras, Caja, Calor, Indicador, Lista, Niveles, Tabla, Tendencia } from './Bloques';
+import { Barras, Caja, Calor, Distribucion, Indicador, Lista, Niveles, Tabla, Tendencia, tonos } from './Bloques';
+import { Cambios, Evolucion, Ranking, ROJO, VERDE, AMBAR } from './Graficos';
 import { borrarPlantilla, cargarComplementos, cargarDias, cargarExtras, compartirPlantilla, filtrarFilas, matriz, type Complementos, type Extras, type FilaDia, type PlantillaColegio } from '@/lib/academico/reporteCompleto';
 import { Actividades, Constancias, Dias } from './Mas';
 import { hoyColombia } from '@/lib/academico/asistencia';
@@ -192,6 +193,7 @@ export default function ReportesPage() {
     URL.revokeObjectURL(enlace.href);
   };
 
+  const tono = tonos(asignaturas, colegio?.areas ?? {});
   const delColegio: PlantillaColegio[] = colegio?.plantillas ?? [];
   const esElegida = (p: Plantilla) => p.nombre === elegida.nombre && p.detalle === elegida.detalle;
   const miaDelColegio = delColegio.find((p) => esElegida(p) && p.puedeBorrar);
@@ -216,22 +218,51 @@ export default function ReportesPage() {
       case 'cifras':
         return (
           <>
-            <Indicador titulo="Promedio" valor={promedio(notas)} antes={anterior && promedio(anterior)} subirEsBueno detalle="Sin periodo anterior" />
-            <Indicador titulo="Definitivas por debajo" valor={pctReprobadas(notas, corte)} antes={anterior && pctReprobadas(anterior, corte)} sufijo=" %" detalle="Sin periodo anterior" />
-            <Indicador titulo="Estudiantes en riesgo" valor={enRiesgo(estudiantes)} antes={antes && enRiesgo(antes)} detalle={`de ${estudiantes.length}`} />
-            <Indicador titulo="Sin nada por debajo" valor={estudiantes.length - enRiesgo(estudiantes)} antes={antes && antes.length - enRiesgo(antes)} subirEsBueno detalle={`de ${estudiantes.length}`} />
+            <Indicador titulo="Promedio" serie={serie.map((s) => promedio(s.notas))} valor={promedio(notas)} antes={anterior && promedio(anterior)} subirEsBueno detalle="Sin periodo anterior" />
+            <Indicador titulo="Definitivas por debajo" tono={ROJO} serie={serie.map((s) => pctReprobadas(s.notas, corte))} valor={pctReprobadas(notas, corte)} antes={anterior && pctReprobadas(anterior, corte)} sufijo=" %" detalle="Sin periodo anterior" />
+            <Indicador titulo="Estudiantes en riesgo" tono={AMBAR} serie={serie.map((s) => enRiesgo(porEstudiante(s.notas, corte)))} valor={enRiesgo(estudiantes)} antes={antes && enRiesgo(antes)} detalle={`de ${estudiantes.length}`} />
+            <Indicador titulo="Sin nada por debajo" tono={VERDE} serie={serie.map((s) => porEstudiante(s.notas, corte).filter((e) => e.perdidas === 0).length)} valor={estudiantes.length - enRiesgo(estudiantes)} antes={antes && antes.length - enRiesgo(antes)} subirEsBueno detalle={`de ${estudiantes.length}`} />
           </>
         );
       case 'barras':
         return (
           <Caja titulo={porGrado ? 'Promedio por grado' : 'Promedio por curso'} ancho={hay('tendencia') ? 'medio' : 'completo'}>
-            <Barras notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} abrir={setDetalle} />
+            <Barras notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} abrir={setDetalle} niveles={niveles} />
           </Caja>
         );
       case 'tendencia':
         return (
           <Caja titulo="Tendencia" detalle="promedio por periodo" ancho={hay('barras') ? 'medio' : 'completo'}>
             <Tendencia serie={serie.map((s) => ({ etiqueta: s.etiqueta, v: promedio(s.notas) }))} />
+          </Caja>
+        );
+      case 'distribucion':
+        return (
+          <Caja titulo="Cómo se reparten las notas">
+            <Distribucion notas={notas} corte={corte} maximo={institucion.escala_max} niveles={niveles} />
+          </Caja>
+        );
+      case 'ranking': {
+        const media = agruparPor(notas, (x) => x.asignatura).map((g) => ({ nombre: g.clave, valor: promedio(g.notas) as number, color: tono(g.clave) }));
+        const antesDe = new Map(agruparPor(anterior ?? [], (x) => x.asignatura).map((g) => [g.clave, promedio(g.notas) as number]));
+        const cambios = media.filter((m) => antesDe.has(m.nombre)).map((m) => ({ nombre: m.nombre, cambio: Math.round((m.valor - (antesDe.get(m.nombre) as number)) * 10) / 10 }));
+        return (
+          <>
+            <Caja titulo="Ranking de asignaturas" detalle="mismo color, misma área" ancho={cambios.length ? 'medio' : 'completo'}>
+              <Ranking filas={[...media].sort((a, b) => b.valor - a.valor)} maximo={institucion.escala_max} corte={corte} />
+            </Caja>
+            {cambios.length > 0 && (
+              <Caja titulo="Qué subió y qué bajó" detalle="frente al periodo anterior" ancho="medio">
+                <Cambios filas={cambios.sort((a, b) => b.cambio - a.cambio)} />
+              </Caja>
+            )}
+          </>
+        );
+      }
+      case 'evolucion':
+        return (
+          <Caja titulo="Evolución por asignatura" detalle="promedio de cada periodo">
+            <Evolucion corte={corte} filas={Array.from(new Set(notas.map((x) => x.asignatura))).map((a) => ({ nombre: a, color: tono(a), valores: serie.map((s) => promedio(s.notas.filter((x) => x.asignatura === a))) }))} />
           </Caja>
         );
       case 'niveles':

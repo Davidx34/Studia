@@ -115,6 +115,19 @@ html .theme-scope.soi {
   --c-side-fg: 199 210 234;
   --c-side-strong: 255 255 255;
   --c-side-on: 31 52 100;
+  /* Graficas de los reportes: categorias (v) y desempeno (d). */
+  --c-v1: 42 120 214;
+  --c-v2: 235 104 52;
+  --c-v3: 27 175 122;
+  --c-v4: 237 161 0;
+  --c-v5: 232 123 164;
+  --c-v6: 0 131 0;
+  --c-v7: 98 80 214;
+  --c-v8: 227 73 72;
+  --c-d1: 208 59 59;
+  --c-d2: 237 161 0;
+  --c-d3: 42 120 214;
+  --c-d4: 15 138 60;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06);
   color-scheme: light;
 }
@@ -152,6 +165,18 @@ html[data-theme="dark"][data-theme-elegido] .theme-scope.soi {
   --c-side-fg: 199 210 234;
   --c-side-strong: 255 255 255;
   --c-side-on: 31 52 100;
+  --c-v1: 57 135 229;
+  --c-v2: 217 89 38;
+  --c-v3: 25 158 112;
+  --c-v4: 201 133 0;
+  --c-v5: 213 81 129;
+  --c-v6: 12 163 12;
+  --c-v7: 144 133 233;
+  --c-v8: 230 103 103;
+  --c-d1: 230 103 103;
+  --c-d2: 201 133 0;
+  --c-d3: 57 135 229;
+  --c-d4: 12 163 12;
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
   color-scheme: dark;
 }
