@@ -7,7 +7,8 @@ import { BLOQUES, FIRMAS, PLANTILLAS, aplanar, cargarNotasReporte, conclusiones,
 import { aCsv } from '@/lib/academico/reportes';
 import { useColegio } from '../Marco';
 import { Barras, Caja, Calor, Indicador, Lista, Niveles, Tabla, Tendencia } from './Bloques';
-import { cargarComplementos, filtrarFilas, matriz, type Complementos } from '@/lib/academico/reporteCompleto';
+import { borrarPlantilla, cargarComplementos, cargarDias, cargarExtras, compartirPlantilla, filtrarFilas, matriz, type Complementos, type Extras, type FilaDia, type PlantillaColegio } from '@/lib/academico/reporteCompleto';
+import { Actividades, Constancias, Dias } from './Mas';
 import { hoyColombia } from '@/lib/academico/asistencia';
 import { Acumulado, Asistencia, Consolidado, CuadroHonor, Desempeno, Observador, Perdidas, Recuperaciones } from './Detallados';
 
@@ -40,6 +41,11 @@ export default function ReportesPage() {
   const [hasta, setHasta] = useState(() => hoyColombia());
   const [extra, setExtra] = useState<{ de: string; datos: Complementos | null; fallo: string }>({ de: '', datos: null, fallo: '' });
   const [propias, setPropias] = useState<Plantilla[]>([]);
+  const [colegio, setColegio] = useState<Extras | null>(null);
+  const [vuelta, setVuelta] = useState(0);
+  const [compartir, setCompartir] = useState(false);
+  const [aviso, setAviso] = useState('');
+  const [dias, setDias] = useState<{ de: string; filas: FilaDia[] | null; fallo: string }>({ de: '', filas: null, fallo: '' });
   const [nombreNueva, setNombreNueva] = useState('');
   const [carga, setCarga] = useState<Carga>({ de: '', porPeriodo: null, parcial: false, fallo: '' });
   const [detalle, setDetalle] = useState('');
@@ -71,7 +77,7 @@ export default function ReportesPage() {
   }, [detalle]);
 
   // Asistencia, recuperaciones y observador solo se consultan si el reporte los pide.
-  const pideExtra = bloques.some((b) => b === 'asistencia' || b === 'recuperaciones' || b === 'observador');
+  const pideExtra = bloques.some((b) => b === 'asistencia' || b === 'recuperaciones' || b === 'observador' || b === 'certificados');
   const llaveExtra = `${periodo.id}|${desde}|${hasta}`;
   useEffect(() => {
     if (!pideExtra || !desde || !hasta) return;
@@ -83,6 +89,29 @@ export default function ReportesPage() {
       vivo = false;
     };
   }, [pideExtra, institucion.id, periodo.id, desde, hasta, llaveExtra]);
+
+  // Areas y plantillas del colegio. Si no cargan, la pagina funciona sin ellas.
+  useEffect(() => {
+    let vivo = true;
+    cargarExtras(institucion.id)
+      .then((e) => vivo && setColegio(e))
+      .catch(() => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [institucion.id, vuelta]);
+
+  const pideDias = bloques.includes('dias');
+  useEffect(() => {
+    if (!pideDias || !desde || !hasta) return;
+    let vivo = true;
+    cargarDias(institucion.id, periodo.id, desde, hasta)
+      .then((filas) => vivo && setDias({ de: llaveExtra, filas, fallo: '' }))
+      .catch(() => vivo && setDias({ de: llaveExtra, filas: null, fallo: 'No se pudo cargar la asistencia por día. Revisa las fechas.' }));
+    return () => {
+      vivo = false;
+    };
+  }, [pideDias, institucion.id, periodo.id, desde, hasta, llaveExtra]);
 
   const actual = carga.de === periodo.id ? carga : null;
   const lista = actual?.porPeriodo ?? null;
@@ -130,9 +159,23 @@ export default function ReportesPage() {
       // queda solo mientras la pagina este abierta
     }
   };
+  const alColegio = () => setVuelta((v) => v + 1);
   const guardar = () => {
     const nombre = nombreNueva.trim().slice(0, 40);
     if (!nombre || bloques.length === 0 || PLANTILLAS.some((p) => p.nombre === nombre)) return;
+    setAviso('');
+    if (compartir && colegio?.puedeCompartir) {
+      const compartida: Plantilla = { nombre, detalle: 'Del colegio', bloques, firmas, nota };
+      compartirPlantilla(institucion.id, compartida)
+        .then(() => {
+          setElegida(compartida);
+          setNombreNueva('');
+          setAviso('Plantilla compartida con el colegio.');
+          alColegio();
+        })
+        .catch((e: Error) => setAviso(e.message === 'de_otra_persona' ? 'Ya hay una plantilla del colegio con ese nombre. Usa otro.' : 'No se pudo compartir la plantilla.'));
+      return;
+    }
     const nueva: Plantilla = { nombre, detalle: 'Mi plantilla', bloques, firmas, nota };
     recordar([...propias.filter((p) => p.nombre !== nombre), nueva]);
     setElegida(nueva);
@@ -149,8 +192,13 @@ export default function ReportesPage() {
     URL.revokeObjectURL(enlace.href);
   };
 
-  const pendiente = (titulo: string, listo: React.ReactNode) => (
-    <Caja titulo={titulo}>{falloExtra ? <p role="alert" className="text-sm text-danger">{falloExtra}</p> : !datos ? <p role="status" className="text-sm text-fg-muted">Calculando…</p> : listo}</Caja>
+  const delColegio: PlantillaColegio[] = colegio?.plantillas ?? [];
+  const esElegida = (p: Plantilla) => p.nombre === elegida.nombre && p.detalle === elegida.detalle;
+  const miaDelColegio = delColegio.find((p) => esElegida(p) && p.puedeBorrar);
+  const certifica = institucion.roles.some((r) => r === 'rector' || r === 'coordinador' || r === 'secretaria');
+  const firmantes = firmas.split(',').map((f) => f.trim()).filter(Boolean);
+  const pendiente = (titulo: string, listo: React.ReactNode, suelto?: boolean) => (
+    <Caja titulo={titulo} suelto={suelto}>{falloExtra ? <p role="alert" className="text-sm text-danger">{falloExtra}</p> : !datos ? <p role="status" className="text-sm text-fg-muted">Calculando…</p> : listo}</Caja>
   );
   const pintar = (b: Bloque): React.ReactNode => {
     switch (b) {
@@ -206,7 +254,7 @@ export default function ReportesPage() {
         );
       case 'riesgo':
         return (
-          <Caja titulo="Estudiantes en riesgo" detalle="toca un título para ordenar">
+          <Caja titulo="Estudiantes en riesgo" detalle={<span className="print:hidden">toca un título para ordenar</span>}>
             <Lista notas={notas} corte={corte} soloRiesgo tope={10} />
           </Caja>
         );
@@ -246,10 +294,45 @@ export default function ReportesPage() {
         return pendiente('Recuperaciones', datos && <Recuperaciones filas={filtrarFilas(datos.recuperaciones, elGrado, elCurso, laAsignatura)} corte={corte} />);
       case 'observador':
         return pendiente('Observador', datos && (datos.observador ? <Observador filas={filtrarFilas(datos.observador, elGrado, elCurso, '')} /> : <p className="text-sm text-fg-muted">Tu cargo no ve el observador.</p>));
+      case 'areas': {
+        if (!colegio || !Object.keys(colegio.areas).length) return <Caja titulo="Resultados por área">{<p className="text-sm text-fg-muted">{colegio ? 'Las asignaturas todavía no tienen área asignada.' : 'No se pudieron cargar las áreas.'}</p>}</Caja>;
+        const porArea = notas.map((x) => ({ ...x, asignatura: colegio.areas[x.asignatura] ?? 'Sin área' }));
+        return (
+          <>
+            <Caja titulo={`Promedio por área y ${porGrado ? 'grado' : 'curso'}`} detalle={`en rojo, promedio por debajo de ${corte}`}>
+              <Calor notas={porArea} por={comparar} corte={corte} maximo={institucion.escala_max} />
+            </Caja>
+            <Caja titulo="Desempeño por área" detalle="cuenta cada definitiva de sus asignaturas">
+              <Desempeno notas={porArea} corte={corte} niveles={niveles} />
+            </Caja>
+          </>
+        );
+      }
+      case 'actividades':
+        return (
+          <Caja titulo="Detalle por actividades" detalle={elCurso && laAsignatura ? `${elCurso} · ${laAsignatura}` : undefined}>
+            <Actividades institucion={institucion.id} periodo={periodo.id} curso={elCurso} asignatura={laAsignatura} componentes={institucion.componentes} corte={corte} />
+          </Caja>
+        );
+      case 'dias':
+        return (
+          <Caja titulo="Asistencia por día">
+            {dias.de !== llaveExtra ? (
+              <p role="status" className="text-sm text-fg-muted">Calculando…</p>
+            ) : dias.filas ? (
+              <Dias filas={filtrarFilas(dias.filas, elGrado, elCurso, laAsignatura)} />
+            ) : (
+              <p role="alert" className="text-sm text-danger">{dias.fallo}</p>
+            )}
+          </Caja>
+        );
+      case 'certificados':
+        if (!certifica) return <Caja titulo="Constancias de recuperación">{<p className="text-sm text-fg-muted">Las expiden rectoría, coordinación o secretaría.</p>}</Caja>;
+        return pendiente('Constancias de recuperación', datos && <Constancias filas={filtrarFilas(datos.recuperaciones, elGrado, elCurso, laAsignatura)} aprobacion={corteBase} colegio={institucion.nombre} periodo={periodo.nombre} anio={institucion.anio} firmas={firmantes} />, true);
       case 'firmas':
         return (
           <div className="flex break-inside-avoid flex-wrap gap-8 pt-12 lg:col-span-12">
-            {firmas.split(',').map((f) => f.trim()).filter(Boolean).map((f, i) => (
+            {firmantes.map((f, i) => (
               <p key={`${f}${i}`} className="min-w-[10rem] flex-1 border-t border-fg pt-1 text-xs">
                 {f}
               </p>
@@ -262,8 +345,8 @@ export default function ReportesPage() {
   return (
     <>
       <div aria-label="Plantillas" role="group" className="flex gap-2 overflow-x-auto p-1 print:hidden">
-        {[...PLANTILLAS, ...propias].map((p) => (
-          <button key={p.nombre} type="button" aria-pressed={p.nombre === elegida.nombre} onClick={() => usar(p)} className={`w-44 shrink-0 rounded-2xl border bg-surface p-3 text-left ${p.nombre === elegida.nombre ? 'border-primary ring-2 ring-primary' : 'border-line hover:bg-surface-2'}`}>
+        {[...PLANTILLAS, ...delColegio, ...propias].map((p) => (
+          <button key={`${p.detalle}:${p.nombre}`} type="button" aria-pressed={esElegida(p)} onClick={() => usar(p)} className={`w-44 shrink-0 rounded-2xl border bg-surface p-3 text-left ${esElegida(p) ? 'border-primary ring-2 ring-primary' : 'border-line hover:bg-surface-2'}`}>
             <span aria-hidden="true" className="flex h-9 items-end gap-1 rounded bg-surface-2 px-2">
               {p.bloques.slice(0, 7).map((b, i) => (
                 <span key={b} className="flex-1 rounded-t bg-primary/70" style={{ height: `${35 + ((i * 37 + p.nombre.length * 11) % 60)}%` }} />
@@ -326,7 +409,7 @@ export default function ReportesPage() {
             {corte !== corteBase && ` (la del colegio es ${corteBase})`}
             <input type="range" className="w-full" min={Math.max(institucion.escala_min, corteBase - 15)} max={Math.min(institucion.escala_max, corteBase + 20)} value={corte} onChange={(e) => setCorte(Number(e.target.value))} />
           </label>
-          {(hay('asistencia') || hay('observador')) && (
+          {(hay('asistencia') || hay('observador') || hay('dias')) && (
             <div className="grid grid-cols-2 gap-2 xl:grid-cols-1">
               {([['Desde', desde, setDesde], ['Hasta', hasta, setHasta]] as const).map(([t, v, poner]) => (
                 <label key={t} className="block text-xs text-fg-muted">
@@ -381,13 +464,38 @@ export default function ReportesPage() {
           </button>
           <div className="space-y-1 border-t border-line pt-3">
             <label className="block text-xs text-fg-muted">
-              Guardar como mi plantilla (en este equipo)
+              Guardar como plantilla
               <input className={CAMPO} value={nombreNueva} maxLength={40} placeholder="Nombre" onChange={(e) => setNombreNueva(e.target.value)} />
             </label>
+            {colegio?.puedeCompartir && (
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={compartir} onChange={(e) => setCompartir(e.target.checked)} />
+                Compartir con todo el colegio
+              </label>
+            )}
+            <p className="text-xs text-fg-muted">{compartir && colegio?.puedeCompartir ? 'La verá todo el personal del colegio.' : 'Queda solo en este equipo.'}</p>
             <button type="button" onClick={guardar} disabled={!nombreNueva.trim()} className={BOTON}>
               Guardar
             </button>
-            {propias.some((p) => p.nombre === elegida.nombre) && (
+            {aviso && <p role="status" className="text-xs">{aviso}</p>}
+            {miaDelColegio && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (!window.confirm(`«${miaDelColegio.nombre}» dejará de estar disponible para todo el colegio. ¿Borrarla?`)) return;
+                  borrarPlantilla(miaDelColegio.id)
+                    .then(() => {
+                      usar(PLANTILLAS[0]);
+                      alColegio();
+                    })
+                    .catch(() => setAviso('No se pudo borrar la plantilla.'));
+                }}
+                className="text-xs text-danger underline underline-offset-2"
+              >
+                Borrar «{miaDelColegio.nombre}» del colegio
+              </button>
+            )}
+            {propias.some(esElegida) && (
               <button
                 type="button"
                 onClick={() => {
@@ -434,7 +542,8 @@ export default function ReportesPage() {
             </div>
           )}
           {nota && <p className="whitespace-pre-wrap border-t border-line pt-2 text-xs text-fg-muted">{nota}</p>}
-          {horizontal && <style>{'@page { size: landscape; }'}</style>}
+          {/* Papel blanco: sin esto, el fondo de la aplicacion puede salir en la hoja. */}
+          <style>{`@media print { html, body, .theme-scope { background: #fff !important; } ${horizontal ? '@page { size: landscape; }' : ''} }`}</style>
         </article>
       </div>
 

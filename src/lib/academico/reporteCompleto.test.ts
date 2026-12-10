@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acumulado, matriz, perdidasPorGrupo, sumarAsistencia } from './reporteCompleto';
+import { acumulado, matriz, perdidasPorGrupo, plantillasDelColegio, sumarAsistencia } from './reporteCompleto';
 import type { Nota } from './reporteGrafico';
 
 const n = (estudiante: string, asignatura: string, v: number, curso = '6A'): Nota => ({ estudiante, nombre: estudiante, grado: 6, curso, asignatura, n: v });
@@ -22,5 +22,10 @@ describe('reportes detallados', () => {
   it('suma la asistencia y calcula el porcentaje sin faltas ni evasiones', () => {
     const f = { estudiante: 'ana', nombre: 'ana', grado: 6, letra: 'A', asignatura: 'Mat', clases: 10, faltas: 1, retardos: 2, evasiones: 1, justificadas: 1 };
     expect(sumarAsistencia([f, { ...f, asignatura: 'Len' }], (x) => x.estudiante)[0]).toMatchObject({ clases: 20, faltas: 2, asistencia: 80 });
+  });
+
+  it('de una plantilla del colegio solo acepta bloques conocidos', () => {
+    const filas = [{ id: '1', nombre: 'Cierre', definicion: { bloques: ['areas', 'inventado'] }, puede_borrar: false }, { id: '2', nombre: 'Mala', definicion: { bloques: [] }, puede_borrar: true }];
+    expect(plantillasDelColegio(filas)).toEqual([expect.objectContaining({ id: '1', nombre: 'Cierre', detalle: 'Del colegio', bloques: ['areas'], puedeBorrar: false })]);
   });
 });
