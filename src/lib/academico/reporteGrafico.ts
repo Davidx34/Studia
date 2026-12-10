@@ -91,6 +91,10 @@ export const BLOQUES = {
   asistencia: 'Asistencia',
   recuperaciones: 'Recuperaciones',
   observador: 'Observador',
+  areas: 'Resultados por área',
+  actividades: 'Detalle por actividades',
+  dias: 'Asistencia por día',
+  certificados: 'Constancias de recuperación',
   firmas: 'Firmas',
 } as const;
 export type Bloque = keyof typeof BLOQUES;
@@ -114,7 +118,10 @@ export const PLANTILLAS: Plantilla[] = [
   { nombre: 'Sábana de notas', detalle: 'Cada estudiante, con puesto', bloques: ['consolidado', 'firmas'] },
   { nombre: 'Comisión de evaluación', detalle: 'Para la reunión de cierre', bloques: ['cifras', 'perdidas', 'desempeno', 'recuperaciones', 'riesgo', 'honor', 'firmas'] },
   { nombre: 'Acumulado del año', detalle: 'Periodo a periodo', bloques: ['tendencia', 'acumulado', 'consolidado'] },
-  { nombre: 'Asistencia', detalle: 'Faltas, retardos y evasiones', bloques: ['asistencia', 'firmas'] },
+  { nombre: 'Asistencia', detalle: 'Faltas, retardos y evasiones', bloques: ['asistencia', 'dias', 'firmas'] },
+  { nombre: 'Por áreas', detalle: 'Cada área por grado', bloques: ['areas', 'firmas'] },
+  { nombre: 'Planilla detallada', detalle: 'Actividad por actividad', bloques: ['actividades', 'firmas'] },
+  { nombre: 'Recuperaciones', detalle: 'Resumen y constancias', bloques: ['recuperaciones', 'certificados'] },
   { nombre: 'Convivencia', detalle: 'Casos del observador', bloques: ['observador', 'asistencia', 'firmas'] },
 ];
 

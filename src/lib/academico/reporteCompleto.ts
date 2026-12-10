@@ -1,7 +1,7 @@
 // Calculos de los reportes detallados: consolidado por estudiante con puesto, perdidas, acumulado, cuadro de desempeno, asistencia, recuperaciones y observador.
 import { createClient } from '@/lib/supabase/client';
 import { nombreGrupo } from './notas';
-import { agruparPor, nivelDe, nombresNivel, porEstudiante, promedio, type Estudiante, type Nota } from './reporteGrafico';
+import { agruparPor, leerPlantillas, nivelDe, nombresNivel, porEstudiante, promedio, type Estudiante, type Nota, type Plantilla } from './reporteGrafico';
 import type { Nivel } from './reportes';
 
 export interface FilaMatriz extends Estudiante {
@@ -49,13 +49,21 @@ interface DelEstudiante {
   grado: number;
   letra: string;
 }
-export interface FilaAsistencia extends DelEstudiante {
-  asignatura: string;
+interface Conteo {
   clases: number;
   faltas: number;
   retardos: number;
   evasiones: number;
   justificadas: number;
+}
+export interface FilaAsistencia extends DelEstudiante, Conteo {
+  asignatura: string;
+}
+export interface FilaDia extends Conteo {
+  fecha: string;
+  grado: number;
+  letra: string;
+  asignatura: string;
 }
 export interface FilaRecuperacion extends DelEstudiante {
   asignatura: string;
@@ -92,7 +100,7 @@ export interface TotalAsistencia {
   asistencia: number | null;
 }
 
-export function sumarAsistencia(filas: readonly FilaAsistencia[], por: (x: FilaAsistencia) => string): TotalAsistencia[] {
+export function sumarAsistencia<T extends Conteo>(filas: readonly T[], por: (x: T) => string): TotalAsistencia[] {
   const m = new Map<string, TotalAsistencia>();
   for (const f of filas) {
     const k = por(f);
@@ -110,10 +118,39 @@ export function sumarAsistencia(filas: readonly FilaAsistencia[], por: (x: FilaA
 
 type Rpc = (nombre: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
 
-export async function cargarComplementos(institucion: string, periodo: string, desde: string, hasta: string): Promise<Complementos> {
+async function llamar<T>(nombre: string, args: Record<string, unknown>): Promise<T> {
   const cliente = createClient();
   const rpc = cliente.rpc.bind(cliente) as unknown as Rpc;
-  const { data, error } = await rpc('escolar_reporte_complementos', { p_institucion: institucion, p_periodo: periodo, p_desde: desde, p_hasta: hasta });
+  const { data, error } = await rpc(nombre, args);
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
-  return data as Complementos;
+  return data as T;
 }
+
+export const cargarComplementos = (institucion: string, periodo: string, desde: string, hasta: string) =>
+  llamar<Complementos>('escolar_reporte_complementos', { p_institucion: institucion, p_periodo: periodo, p_desde: desde, p_hasta: hasta });
+export const cargarDias = (institucion: string, periodo: string, desde: string, hasta: string) =>
+  llamar<FilaDia[]>('escolar_reporte_dias', { p_institucion: institucion, p_periodo: periodo, p_desde: desde, p_hasta: hasta });
+
+export interface PlantillaColegio extends Plantilla {
+  id: string;
+  puedeBorrar: boolean;
+}
+export interface Extras {
+  /** Asignatura -> area. */
+  areas: Record<string, string>;
+  puedeCompartir: boolean;
+  plantillas: PlantillaColegio[];
+}
+
+/** La definicion guardada pasa por el mismo filtro que las plantillas propias: solo bloques conocidos y textos con tope. */
+export function plantillasDelColegio(filas: readonly { id: string; nombre: string; definicion: object; puede_borrar: boolean }[]): PlantillaColegio[] {
+  return filas.flatMap((f) => leerPlantillas(JSON.stringify([{ ...f.definicion, nombre: f.nombre }])).map((p) => ({ ...p, detalle: 'Del colegio', id: f.id, puedeBorrar: f.puede_borrar })));
+}
+
+export async function cargarExtras(institucion: string): Promise<Extras> {
+  const d = await llamar<{ areas: Record<string, string>; puede_compartir: boolean; plantillas: Parameters<typeof plantillasDelColegio>[0] }>('escolar_reporte_extras', { p_institucion: institucion });
+  return { areas: d.areas, puedeCompartir: d.puede_compartir, plantillas: plantillasDelColegio(d.plantillas) };
+}
+export const compartirPlantilla = (institucion: string, p: Plantilla) =>
+  llamar<null>('escolar_guardar_plantilla', { p_institucion: institucion, p_nombre: p.nombre, p_definicion: { bloques: p.bloques, firmas: p.firmas, nota: p.nota } });
+export const borrarPlantilla = (id: string) => llamar<null>('escolar_borrar_plantilla', { p_plantilla: id });

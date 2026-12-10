@@ -8,9 +8,9 @@ import type { Nivel } from '@/lib/academico/reportes';
 export const coma = (n: number | null) => (n === null ? '—' : String(n).replace('.', ','));
 const CAJA = 'rounded-2xl border border-line bg-surface p-4 break-inside-avoid';
 
-export function Caja({ titulo, detalle, ancho = 'completo', children }: { titulo: string; detalle?: string; ancho?: 'completo' | 'medio'; children: React.ReactNode }) {
+export function Caja({ titulo, detalle, ancho = 'completo', suelto, children }: { titulo: string; detalle?: React.ReactNode; ancho?: 'completo' | 'medio'; suelto?: boolean; children: React.ReactNode }) {
   return (
-    <section className={`${CAJA} min-w-0 ${ancho === 'medio' ? 'lg:col-span-6' : 'lg:col-span-12'}`}>
+    <section className={`${CAJA} min-w-0 ${ancho === 'medio' ? 'lg:col-span-6' : 'lg:col-span-12'} ${suelto ? 'print:border-0 print:p-0 [&>h2]:print:hidden' : ''}`}>
       <h2 className="mb-3 flex flex-wrap justify-between gap-2 text-sm font-semibold">
         {titulo}
         {detalle && <span className="font-normal text-fg-muted">{detalle}</span>}
@@ -23,7 +23,7 @@ export function Caja({ titulo, detalle, ancho = 'completo', children }: { titulo
 export function Indicador({ titulo, valor, antes, subirEsBueno, detalle, sufijo = '' }: { titulo: string; valor: number | null; antes?: number | null; subirEsBueno?: boolean; detalle?: string; sufijo?: string }) {
   const d = valor !== null && antes !== null && antes !== undefined ? Math.round((valor - antes) * 10) / 10 : null;
   return (
-    <section className={`${CAJA} lg:col-span-3`}>
+    <section className={`${CAJA} lg:col-span-3 print:!mr-[1%] print:!mt-3 print:inline-block print:w-[24%] print:break-inside-avoid print:align-top`}>
       <p className="text-sm text-fg-muted">{titulo}</p>
       <p className="text-3xl font-semibold tabular-nums">
         {coma(valor)}
@@ -60,7 +60,7 @@ export function Barras({ notas, por, corte, maximo, abrir }: { notas: readonly N
           ))}
         </div>
       </div>
-      <p className="mt-2 text-xs text-fg-muted">Línea roja: {corte} para aprobar. Toca una barra para ver los estudiantes.</p>
+      <p className="mt-2 text-xs text-fg-muted">Línea roja: {corte} para aprobar.<span className="print:hidden"> Toca una barra para ver los estudiantes.</span></p>
     </>
   );
 }
