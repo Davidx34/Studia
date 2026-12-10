@@ -4,8 +4,10 @@
 import { useState } from 'react';
 import { agruparPor, nivelDe, nombresNivel, pctReprobadas, porEstudiante, promedio, type Estudiante, type Nota } from '@/lib/academico/reporteGrafico';
 import type { Nivel } from '@/lib/academico/reportes';
+import { AMBAR, AZUL, Chispa, Dona, Leyenda, ROJO, VERDE, color, colorNivel } from './Graficos';
+import { coma } from './formato';
 
-export const coma = (n: number | null) => (n === null ? '—' : String(n).replace('.', ','));
+export { coma };
 const CAJA = 'rounded-2xl border border-line bg-surface p-4 break-inside-avoid';
 
 export function Caja({ titulo, detalle, ancho = 'completo', suelto, children }: { titulo: string; detalle?: React.ReactNode; ancho?: 'completo' | 'medio'; suelto?: boolean; children: React.ReactNode }) {
@@ -20,10 +22,10 @@ export function Caja({ titulo, detalle, ancho = 'completo', suelto, children }: 
   );
 }
 
-export function Indicador({ titulo, valor, antes, subirEsBueno, detalle, sufijo = '' }: { titulo: string; valor: number | null; antes?: number | null; subirEsBueno?: boolean; detalle?: string; sufijo?: string }) {
+export function Indicador({ titulo, valor, antes, subirEsBueno, detalle, sufijo = '', tono = 'rgb(var(--c-primary))', serie }: { titulo: string; valor: number | null; antes?: number | null; subirEsBueno?: boolean; detalle?: string; sufijo?: string; tono?: string; serie?: (number | null)[] }) {
   const d = valor !== null && antes !== null && antes !== undefined ? Math.round((valor - antes) * 10) / 10 : null;
   return (
-    <section className={`${CAJA} lg:col-span-3 print:!mr-[1%] print:!mt-3 print:inline-block print:w-[24%] print:break-inside-avoid print:align-top`}>
+    <section className={`${CAJA} lg:col-span-3 print:!mr-[1%] print:!mt-3 print:inline-block print:w-[24%] print:break-inside-avoid print:align-top`} style={{ borderTop: `4px solid ${tono}` }}>
       <p className="text-sm text-fg-muted">{titulo}</p>
       <p className="text-3xl font-semibold tabular-nums">
         {coma(valor)}
@@ -36,12 +38,14 @@ export function Indicador({ titulo, valor, antes, subirEsBueno, detalle, sufijo 
       ) : (
         <p className="text-xs text-fg-muted">{d === 0 ? 'Igual que el periodo anterior' : detalle}</p>
       )}
+      {serie && <Chispa valores={serie} tono={tono} />}
     </section>
   );
 }
 
 /** Barras de promedio por curso o por grado, con la linea de aprobacion. Cada barra es un boton que abre el detalle. */
-export function Barras({ notas, por, corte, maximo, abrir }: { notas: readonly Nota[]; por: (x: Nota) => string; corte: number; maximo: number; abrir: (clave: string) => void }) {
+export function Barras({ notas, por, corte, maximo, abrir, niveles = [] }: { notas: readonly Nota[]; por: (x: Nota) => string; corte: number; maximo: number; abrir: (clave: string) => void; niveles?: readonly Nivel[] }) {
+  const nombres = nombresNivel(niveles);
   const grupos = agruparPor(notas, por).map((g) => ({ clave: g.clave, v: promedio(g.notas) as number }));
   return (
     <>
@@ -52,15 +56,18 @@ export function Barras({ notas, por, corte, maximo, abrir }: { notas: readonly N
               <span className="text-xs tabular-nums text-fg-muted">{coma(g.v)}</span>
               {/* La barra y la linea de aprobacion se miden sobre la misma altura. */}
               <span className="relative flex h-36 w-full items-end justify-center border-b border-line">
-                <span className="w-full max-w-[3rem] rounded-t bg-primary group-hover:opacity-80" style={{ height: `${(g.v / maximo) * 100}%` }} />
-                <span aria-hidden="true" className="absolute inset-x-0 border-t-2 border-dashed border-danger" style={{ bottom: `${(corte / maximo) * 100}%` }} />
+                <span className="w-full max-w-[3rem] rounded-t group-hover:opacity-80" style={{ height: `${(g.v / maximo) * 100}%`, background: colorNivel(nivelDe(Math.round(g.v), corte, niveles), nombres.length) }} />
+                <span aria-hidden="true" className="absolute inset-x-0 border-t-2 border-dashed border-fg" style={{ bottom: `${(corte / maximo) * 100}%` }} />
               </span>
               <span className="whitespace-nowrap pt-1 text-xs text-fg-muted">{g.clave}</span>
             </button>
           ))}
         </div>
       </div>
-      <p className="mt-2 text-xs text-fg-muted">Línea roja: {corte} para aprobar.<span className="print:hidden"> Toca una barra para ver los estudiantes.</span></p>
+      <div className="mt-2 flex flex-wrap items-center gap-3">
+        <Leyenda partes={nombres.map((n, i) => ({ nombre: n, color: colorNivel(i, nombres.length) }))} />
+        <p className="text-xs text-fg-muted">Línea punteada: {corte} para aprobar.<span className="print:hidden"> Toca una barra para ver los estudiantes.</span></p>
+      </div>
     </>
   );
 }
@@ -76,6 +83,7 @@ export function Tendencia({ serie }: { serie: { etiqueta: string; v: number | nu
       {[30, 90, 150].map((l) => (
         <line key={l} x1="20" x2="400" y1={l} y2={l} className="stroke-line" />
       ))}
+      <polygon fill="currentColor" opacity="0.15" points={`${puntos[0].x},150 ${puntos.map((p) => `${p.x},${y(p.v)}`).join(' ')} ${puntos[puntos.length - 1].x},150`} />
       <polyline fill="none" stroke="currentColor" strokeWidth="2" points={puntos.map((p) => `${p.x},${y(p.v)}`).join(' ')} />
       {puntos.map((p) => (
         <g key={p.etiqueta}>
@@ -88,9 +96,6 @@ export function Tendencia({ serie }: { serie: { etiqueta: string; v: number | nu
   );
 }
 
-/** Como en la maqueta: lo que va por debajo en rojo y, de ahi para arriba, el mismo azul cada vez mas intenso. */
-const tonoDe = (i: number, total: number) => (i === 0 ? 'bg-danger' : i === total - 1 ? 'bg-primary' : i === 1 ? 'bg-primary/30' : 'bg-primary/60');
-
 /** Barra de niveles de un curso, con los mismos tonos que el resto de las graficas. */
 export function Franja({ nombres, cuentas }: { nombres: readonly string[]; cuentas: readonly number[] }) {
   const todo = nombres.reduce((s, _, i) => s + (cuentas[i] ?? 0), 0);
@@ -98,7 +103,7 @@ export function Franja({ nombres, cuentas }: { nombres: readonly string[]; cuent
   const texto = nombres.map((n, i) => `${n} ${Math.round((100 * (cuentas[i] ?? 0)) / todo)} %`).join(', ');
   return (
     <span role="img" aria-label={texto} title={texto} className="flex h-3 gap-0.5 overflow-hidden rounded">
-      {nombres.map((n, i) => (cuentas[i] ? <span key={n} className={tonoDe(i, nombres.length)} style={{ flexGrow: cuentas[i], flexBasis: 0 }} /> : null))}
+      {nombres.map((n, i) => (cuentas[i] ? <span key={n} style={{ flexGrow: cuentas[i], flexBasis: 0, background: colorNivel(i, nombres.length) }} /> : null))}
     </span>
   );
 }
@@ -115,7 +120,7 @@ export function Niveles({ notas, corte, niveles }: { notas: readonly Nota[]; cor
             <li key={g.clave} className="grid grid-cols-[8rem_1fr_3.5rem] items-center gap-2 text-sm">
               <span className="truncate" title={g.clave}>{g.clave}</span>
               <span role="img" aria-label={texto} title={texto} className="flex h-4 gap-0.5 overflow-hidden rounded">
-                {cuentas.map((c, i) => (c ? <span key={nombres[i]} className={tonoDe(i, nombres.length)} style={{ flexGrow: c, flexBasis: 0 }} /> : null))}
+                {cuentas.map((c, i) => (c ? <span key={nombres[i]} style={{ flexGrow: c, flexBasis: 0, background: colorNivel(i, nombres.length) }} /> : null))}
               </span>
               <span className="text-right text-xs tabular-nums text-fg-muted" title="Por debajo de la nota para aprobar">{coma(pctReprobadas(g.notas, corte))} %</span>
             </li>
@@ -125,7 +130,7 @@ export function Niveles({ notas, corte, niveles }: { notas: readonly Nota[]; cor
       <p className="mt-3 flex flex-wrap gap-3 text-xs text-fg-muted">
         {nombres.map((n, i) => (
           <span key={n} className="flex items-center gap-1.5">
-            <span aria-hidden="true" className={`h-2.5 w-2.5 rounded-sm ${tonoDe(i, nombres.length)}`} />
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: colorNivel(i, nombres.length) }} />
             {n}
           </span>
         ))}
@@ -135,11 +140,12 @@ export function Niveles({ notas, corte, niveles }: { notas: readonly Nota[]; cor
   );
 }
 
-/** Intensidad del azul segun la distancia a la nota para aprobar; por debajo, rojo. */
+/** Rojo por debajo; de la nota para aprobar hacia arriba: ambar, azul y verde cada vez mas intenso. */
 const fondoCalor = (v: number, corte: number, maximo: number) => {
-  if (v < corte) return 'bg-danger/25 font-bold';
+  if (v < corte) return { background: 'rgb(var(--c-d1) / 0.38)', fontWeight: 700 };
   const t = (v - corte) / Math.max(1, maximo - corte);
-  return t < 0.2 ? 'bg-primary/10' : t < 0.35 ? 'bg-primary/20' : t < 0.5 ? 'bg-primary/30' : 'bg-primary/40';
+  const [tono, fuerza] = t < 0.2 ? [2, 0.32] : t < 0.35 ? [3, 0.2] : t < 0.5 ? [3, 0.34] : t < 0.7 ? [4, 0.28] : [4, 0.45];
+  return { background: `rgb(var(--c-d${tono}) / ${fuerza})` };
 };
 
 export function Calor({ notas, por, corte, maximo }: { notas: readonly Nota[]; por: (x: Nota) => string; corte: number; maximo: number }) {
@@ -163,7 +169,7 @@ export function Calor({ notas, por, corte, maximo }: { notas: readonly Nota[]; p
               {columnas.map((c) => {
                 const v = promedio(f.notas.filter((x) => x.asignatura === c));
                 return (
-                  <td key={c} className={`rounded p-1.5 text-center tabular-nums ${v === null ? 'bg-surface-2 text-fg-muted' : fondoCalor(v, corte, maximo)}`}>
+                  <td key={c} className={`rounded p-1.5 text-center tabular-nums ${v === null ? 'bg-surface-2 text-fg-muted' : ''}`} style={v === null ? undefined : fondoCalor(v, corte, maximo)}>
                     {coma(v)}
                   </td>
                 );
@@ -262,4 +268,56 @@ export function Lista({ notas, corte, soloRiesgo, tope }: { notas: readonly Nota
       )}
     </div>
   );
+}
+
+/** Reparto de las definitivas: por nivel, por asignaturas perdidas y por rango de nota. */
+export function Distribucion({ notas, corte, maximo, niveles }: { notas: readonly Nota[]; corte: number; maximo: number; niveles: readonly Nivel[] }) {
+  const nombres = nombresNivel(niveles);
+  const estudiantes = porEstudiante(notas, corte);
+  const paso = maximo / 10;
+  const rangos = Array.from({ length: 10 }, (_, i) => {
+    // Rangos que empiezan en multiplos del paso (50-59, 60-69): asi el color coincide con la nota para aprobar.
+    const desde = Math.round(i * paso);
+    const hasta = i === 9 ? maximo : Math.round((i + 1) * paso) - 1;
+    return { desde, hasta, n: notas.filter((x) => x.n >= desde && x.n <= hasta).length };
+  });
+  const mayor = Math.max(1, ...rangos.map((r) => r.n));
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-5 md:grid-cols-2 print:grid-cols-2">
+        <Dona titulo="Definitivas por nivel" pie="definitivas" partes={nombres.map((n, i) => ({ nombre: n, color: colorNivel(i, nombres.length), valor: notas.filter((x) => nivelDe(x.n, corte, niveles) === i).length }))} />
+        <Dona
+          titulo="Estudiantes según lo que pierden"
+          pie="estudiantes"
+          partes={[
+            { nombre: 'Ninguna', color: VERDE, valor: estudiantes.filter((e) => e.perdidas === 0).length },
+            { nombre: '1 asignatura', color: AZUL, valor: estudiantes.filter((e) => e.perdidas === 1).length },
+            { nombre: '2 asignaturas', color: AMBAR, valor: estudiantes.filter((e) => e.perdidas === 2).length },
+            { nombre: '3 o más', color: ROJO, valor: estudiantes.filter((e) => e.perdidas > 2).length },
+          ]}
+        />
+      </div>
+      <div>
+        <p className="mb-1 text-sm font-medium">Cuántas definitivas hay en cada rango de nota</p>
+        <div className="flex items-end gap-1">
+          {rangos.map((r) => (
+            <div key={r.desde} title={`De ${r.desde} a ${r.hasta}: ${r.n}`} className="flex min-w-0 flex-1 flex-col items-center">
+              <span className="text-xs tabular-nums text-fg-muted">{r.n}</span>
+              <span aria-hidden="true" className="flex h-28 w-full items-end border-b border-line">
+                <span className="w-full rounded-t" style={{ height: `${(r.n / mayor) * 100}%`, background: colorNivel(nivelDe(r.desde, corte, niveles), nombres.length) }} />
+              </span>
+              <span className="pt-1 text-[10px] tabular-nums text-fg-muted">{r.desde}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-fg-muted">Cada columna empieza en la nota que dice debajo; la última llega a {maximo}.</p>
+      </div>
+    </div>
+  );
+}
+
+/** Color fijo por area (o por asignatura si no hay areas): no cambia al filtrar. */
+export function tonos(asignaturas: readonly string[], areas: Record<string, string>): (asignatura: string) => string {
+  const claves = Array.from(new Set(asignaturas.map((a) => areas[a] ?? a)));
+  return (asignatura) => color(claves.indexOf(areas[asignatura] ?? asignatura));
 }

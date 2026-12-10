@@ -6,6 +6,7 @@ import { cargarPlanilla, cargarResumen, type Planilla } from '@/lib/academico/da
 import { definitiva, nombreGrupo, type Componente } from '@/lib/academico/notas';
 import { cursoDe, sumarAsistencia, type FilaDia, type FilaRecuperacion } from '@/lib/academico/reporteCompleto';
 import { coma } from './Bloques';
+import { AMBAR, Columnas, ROJO, color } from './Graficos';
 
 const TH = 'p-1.5 text-left font-semibold text-fg-muted';
 const TD = 'border-t border-line p-1.5 tabular-nums';
@@ -39,8 +40,15 @@ export function Actividades({ institucion, periodo, curso, asignatura, component
   const valores = new Map(p.notas.map(([a, e, v]) => [`${a}|${e}`, v]));
   const componenteDe = (id: string) => componentes.find((c) => c.id === id);
   const celda = (v: number | null) => (v === null ? '—' : <span className={v < corte ? 'font-bold text-danger' : ''}>{coma(v)}</span>);
+  const medias = p.actividades.map((a, i) => {
+    const v = p.estudiantes.map((e) => valores.get(`${a.id}|${e.id}`) ?? null).filter((x): x is number => x !== null);
+    const media = v.length ? Math.round((10 * v.reduce((s, x) => s + x, 0)) / v.length) / 10 : 0;
+    return { nombre: `${i + 1}. ${a.nombre}`, valores: [media] };
+  });
   return (
-    <div className="overflow-x-auto">
+    <div className="space-y-4 overflow-x-auto">
+      <p className="text-sm font-medium">Promedio del curso en cada actividad</p>
+      <Columnas partes={[{ nombre: 'Promedio', color: color(0) }]} filas={medias} />
       <table className="w-full text-xs">
         <thead>
           <tr>
@@ -81,7 +89,11 @@ export function Dias({ filas }: { filas: readonly FilaDia[] }) {
   if (!filas.length) return vacio('No hay asistencia registrada en esas fechas.');
   const dias = sumarAsistencia(filas, (x) => x.fecha).sort((a, b) => a.clave.localeCompare(b.clave));
   return (
-    <div className="overflow-x-auto">
+    <div className="space-y-4 overflow-x-auto">
+      <Columnas
+        partes={[{ nombre: 'Faltas', color: ROJO }, { nombre: 'Evasiones', color: color(6) }, { nombre: 'Retardos', color: AMBAR }]}
+        filas={dias.map((d) => ({ nombre: d.clave.slice(8) + '/' + d.clave.slice(5, 7), valores: [d.faltas, d.evasiones, d.retardos] }))}
+      />
       <table className="w-full text-xs">
         <thead>
           <tr>

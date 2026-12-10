@@ -77,6 +77,9 @@ export function conclusiones(actual: readonly Nota[], anterior: readonly Nota[] 
 export const BLOQUES = {
   ideas: 'Conclusiones',
   cifras: 'Cifras clave',
+  distribucion: 'Cómo se reparten las notas',
+  ranking: 'Ranking de asignaturas',
+  evolucion: 'Evolución por asignatura',
   barras: 'Promedio comparado',
   tendencia: 'Tendencia',
   niveles: 'Niveles por asignatura',
@@ -111,7 +114,8 @@ export interface Plantilla {
 export const FIRMAS = 'Coordinación académica, Director(a) de grupo, Acudiente';
 
 export const PLANTILLAS: Plantilla[] = [
-  { nombre: 'Rendimiento general', detalle: 'Todo de un vistazo', bloques: ['ideas', 'cifras', 'barras', 'tendencia', 'niveles', 'calor', 'riesgo'] },
+  { nombre: 'Rendimiento general', detalle: 'Todo de un vistazo', bloques: ['ideas', 'cifras', 'distribucion', 'barras', 'tendencia', 'ranking', 'evolucion', 'niveles', 'calor', 'riesgo'] },
+  { nombre: 'Panel gráfico', detalle: 'Solo gráficas', bloques: ['cifras', 'distribucion', 'ranking', 'evolucion', 'calor'] },
   { nombre: 'Consolidado por curso', detalle: 'Cursos y asignaturas cruzados', bloques: ['cifras', 'barras', 'calor', 'tabla', 'firmas'] },
   { nombre: 'Reprobación y riesgo', detalle: 'Quién necesita apoyo', bloques: ['ideas', 'cifras', 'niveles', 'riesgo'] },
   { nombre: 'Informe para acudientes', detalle: 'Claro y con firmas', bloques: ['cifras', 'tendencia', 'niveles', 'firmas'] },

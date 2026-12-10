@@ -6,6 +6,7 @@ import { acumulado, cuadroNiveles, cursoDe, matriz, perdidasPorGrupo, sumarAsist
 import type { Nota } from '@/lib/academico/reporteGrafico';
 import type { Nivel } from '@/lib/academico/reportes';
 import { coma } from './Bloques';
+import { AMBAR, Apiladas, AZUL, Columnas, Dona, Evolucion, GRIS, Ranking, ROJO, VERDE, color, colorNivel } from './Graficos';
 
 const TH = 'p-1.5 text-left font-semibold text-fg-muted';
 const TD = 'border-t border-line p-1.5 tabular-nums';
@@ -55,20 +56,38 @@ export function Consolidado({ notas, corte, soloPierden }: { notas: readonly Not
 export function CuadroHonor({ notas, corte }: { notas: readonly Nota[]; corte: number }) {
   const mejores = matriz(notas, corte).filter((f) => f.perdidas === 0).sort((a, b) => b.promedio - a.promedio).slice(0, 10);
   if (!mejores.length) return vacio('No hay estudiantes sin asignaturas perdidas.');
-  return <Tabla cabeza={['#', 'Estudiante', 'Curso', 'Promedio']} filas={mejores.map((f, i) => [i + 1, f.nombre, f.curso, coma(f.promedio)])} />;
+  return <Ranking filas={mejores.map((f, i) => ({ nombre: `${i + 1}. ${f.nombre} (${f.curso})`, valor: f.promedio, color: i === 0 ? AMBAR : i < 3 ? VERDE : AZUL }))} maximo={Math.max(100, mejores[0].promedio)} />;
 }
 
 export function Perdidas({ notas, corte, por }: { notas: readonly Nota[]; corte: number; por: (x: Nota) => string }) {
-  return <Tabla cabeza={['Grupo', 'Ninguna', '1', '2', '3 o más', 'Estudiantes']} filas={perdidasPorGrupo(notas, corte, por).map((g) => [g.clave, ...g.cuentas.map((c) => `${c} (${Math.round((100 * c) / g.total)} %)`), g.total])} />;
+  const grupos = perdidasPorGrupo(notas, corte, por);
+  const colores = [VERDE, AZUL, AMBAR, ROJO];
+  return (
+    <div className="space-y-4">
+      <Apiladas partes={['Ninguna', '1', '2', '3 o más'].map((nombre, i) => ({ nombre, color: colores[i] }))} filas={grupos.map((g) => ({ nombre: g.clave, valores: g.cuentas }))} />
+      <Tabla cabeza={['Grupo', 'Ninguna', '1', '2', '3 o más', 'Estudiantes']} filas={grupos.map((g) => [g.clave, ...g.cuentas.map((c) => `${c} (${Math.round((100 * c) / g.total)} %)`), g.total])} />
+    </div>
+  );
 }
 
 export function Acumulado({ serie, corte }: { serie: readonly { etiqueta: string; notas: readonly Nota[] }[]; corte: number }) {
-  return <Tabla cabeza={['Asignatura', ...serie.map((s) => s.etiqueta), 'Acumulado']} filas={acumulado(serie).map((f) => [f.asignatura, ...f.valores.map((v) => nota(v, corte)), nota(f.promedio, corte)])} />;
+  const filas = acumulado(serie);
+  return (
+    <div className="space-y-4">
+      <Evolucion corte={corte} filas={filas.map((f, i) => ({ nombre: f.asignatura, valores: f.valores, color: color(i % 8) }))} />
+      <Tabla cabeza={['Asignatura', ...serie.map((s) => s.etiqueta), 'Acumulado']} filas={filas.map((f) => [f.asignatura, ...f.valores.map((v) => nota(v, corte)), nota(f.promedio, corte)])} />
+    </div>
+  );
 }
 
 export function Desempeno({ notas, corte, niveles }: { notas: readonly Nota[]; corte: number; niveles: readonly Nivel[] }) {
   const c = cuadroNiveles(notas, corte, niveles);
-  return <Tabla cabeza={['Asignatura', ...c.nombres, 'Total', 'Promedio']} filas={c.filas.map((f) => [f.clave, ...f.cuentas.map((n) => `${n} (${Math.round((100 * n) / f.total)} %)`), f.total, nota(f.promedio, corte)])} />;
+  return (
+    <div className="space-y-4">
+      <Apiladas partes={c.nombres.map((nombre, i) => ({ nombre, color: colorNivel(i, c.nombres.length) }))} filas={c.filas.map((f) => ({ nombre: f.clave, valores: f.cuentas }))} />
+      <Tabla cabeza={['Asignatura', ...c.nombres, 'Total', 'Promedio']} filas={c.filas.map((f) => [f.clave, ...f.cuentas.map((n) => `${n} (${Math.round((100 * n) / f.total)} %)`), f.total, nota(f.promedio, corte)])} />
+    </div>
+  );
 }
 
 export function Asistencia({ filas, porCurso }: { filas: readonly FilaAsistencia[]; porCurso: boolean }) {
@@ -80,20 +99,20 @@ export function Asistencia({ filas, porCurso }: { filas: readonly FilaAsistencia
     .sort((a, b) => b.faltas + b.evasiones - (a.faltas + a.evasiones) || b.retardos - a.retardos);
   return (
     <div className="space-y-4">
-      <p className="text-sm">
-        <strong className="text-2xl tabular-nums">{coma(total.asistencia)} %</strong> de asistencia · {total.faltas} faltas · {total.retardos} retardos · {total.evasiones} evasiones · {total.justificadas} justificadas
-      </p>
-      <ul className="space-y-1.5">
-        {grupos.map((g) => (
-          <li key={g.clave} className="grid grid-cols-[5rem_1fr_4rem] items-center gap-2 text-sm">
-            <span>{g.clave}</span>
-            <span aria-hidden="true" className="h-3 rounded bg-surface-2">
-              <span className="block h-3 rounded bg-primary" style={{ width: `${g.asistencia ?? 0}%` }} />
-            </span>
-            <span className="text-right tabular-nums">{coma(g.asistencia)} %</span>
-          </li>
-        ))}
-      </ul>
+      <div className="grid items-center gap-4 lg:grid-cols-2 print:grid-cols-2">
+        <Dona
+          titulo={`Registros de asistencia (${total.justificadas} justificadas)`}
+          centro={`${coma(total.asistencia)} %`}
+          pie="asistencia"
+          partes={[
+            { nombre: 'Presente', color: VERDE, valor: total.clases - total.faltas - total.retardos - total.evasiones },
+            { nombre: 'Retardo', color: AMBAR, valor: total.retardos },
+            { nombre: 'Falta', color: ROJO, valor: total.faltas },
+            { nombre: 'Evasión', color: color(6), valor: total.evasiones },
+          ]}
+        />
+        <Ranking sufijo=" %" maximo={100} filas={grupos.map((g) => ({ nombre: g.clave, valor: g.asistencia ?? 0, color: (g.asistencia ?? 0) >= 95 ? VERDE : (g.asistencia ?? 0) >= 85 ? AMBAR : ROJO }))} />
+      </div>
       <Tabla
         tope={15}
         cabeza={['Estudiante', 'Curso', 'Faltas', 'Evasiones', 'Retardos', 'Justificadas', 'Asistencia']}
@@ -109,11 +128,11 @@ export function Recuperaciones({ filas, corte }: { filas: readonly FilaRecuperac
   const asignaturas = Array.from(new Set(filas.map((f) => f.asignatura))).sort((a, b) => a.localeCompare(b, 'es'));
   return (
     <div className="space-y-4">
-      <Tabla
-        cabeza={['Asignatura', 'En recuperación', 'Aprobaron', 'No aprobaron', 'Sin nota']}
+      <Apiladas
+        partes={[{ nombre: 'Aprobaron', color: VERDE }, { nombre: 'No aprobaron', color: ROJO }, { nombre: 'Sin nota', color: GRIS }]}
         filas={asignaturas.map((a) => {
           const f = filas.filter((x) => x.asignatura === a);
-          return [a, f.length, f.filter(aprueba).length, f.filter((x) => x.valor !== null && !aprueba(x)).length, f.filter((x) => x.valor === null).length];
+          return { nombre: a, valores: [f.filter(aprueba).length, f.filter((x) => x.valor !== null && !aprueba(x)).length, f.filter((x) => x.valor === null).length] };
         })}
       />
       <Tabla tope={15} cabeza={['Estudiante', 'Curso', 'Asignatura', 'Nota de recuperación']} filas={filas.map((f) => [f.nombre, cursoDe(f), f.asignatura, nota(f.valor, corte)])} />
@@ -135,10 +154,11 @@ export function Observador({ filas }: { filas: readonly FilaObservador[] }) {
       <p className="text-sm">
         <strong className="text-2xl tabular-nums">{casos.length}</strong> casos · {[1, 2, 3].map((n) => `${TIPO[n]}: ${casos.filter((c) => c.nivel === n).length}`).join(' · ')} · {casos.filter((c) => c.estado !== 'cerrada').length} sin cerrar
       </p>
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Tabla tope={10} cabeza={['Falta registrada', 'Casos']} filas={contar(casos.flatMap((c) => c.faltas))} />
-        <Tabla tope={10} cabeza={['Curso', 'Casos']} filas={casosPorCurso} />
+      <div className="grid items-center gap-4 lg:grid-cols-2 print:grid-cols-2">
+        <Dona titulo="Casos por tipo" pie="casos" partes={[1, 2, 3].map((n) => ({ nombre: TIPO[n], color: [AZUL, AMBAR, ROJO][n - 1], valor: casos.filter((c) => c.nivel === n).length }))} />
+        <Columnas partes={[{ nombre: 'Casos', color: color(6) }]} filas={casosPorCurso.map(([nombre, v]) => ({ nombre, valores: [v] }))} />
       </div>
+      <Ranking filas={contar(casos.flatMap((c) => c.faltas)).slice(0, 8).map(([nombre, valor], i) => ({ nombre, valor, color: color(i) }))} maximo={Math.max(1, ...contar(casos.flatMap((c) => c.faltas)).map(([, v]) => v))} />
       <Tabla tope={15} cabeza={['Estudiante', 'Curso', 'Observaciones']} filas={estudiantes.map(([k, c]) => [...k.split('|'), c])} />
     </div>
   );
