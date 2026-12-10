@@ -11,6 +11,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Estructura, type GrupoMenu } from '@/components/soi/Estructura';
 import { cargarContexto, cargarNiveles, type Institucion } from '@/lib/academico/datos';
 import type { Nivel } from '@/lib/academico/reportes';
+import { Asistente } from './Asistente';
 
 interface Colegio {
   usuario: string;
@@ -97,6 +98,9 @@ const GRUPOS: { nombre: string; secciones: Seccion[] }[] = [
   },
 ];
 
+// El asistente es, por ahora, solo para quien es docente y no tiene un cargo de direccion o secretaria (la misma regla que aplica el servidor).
+const esSoloDocente = (roles: readonly string[]) => roles.includes('docente') && !roles.some((r) => r === 'rector' || r === 'coordinador' || r === 'secretaria');
+
 export function Marco({ children }: { children: React.ReactNode }) {
   const ruta = usePathname() ?? '';
   const [colegio, setColegio] = useState<Colegio | null>(null);
@@ -147,6 +151,12 @@ export function Marco({ children }: { children: React.ReactNode }) {
       {estado === 'fallo' && <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-4">No se pudo abrir el SOI. Revisa tu conexión e intenta de nuevo.</p>}
       {estado === 'sin_colegio' && <p className="rounded-xl border border-line bg-surface p-6 text-center">Tu cuenta todavía no pertenece a ningún colegio en el SOI. Pídele acceso a la coordinación.</p>}
       {estado === 'listo' && colegio && <Contexto.Provider value={colegio}>{children}</Contexto.Provider>}
+      {estado === 'listo' && esSoloDocente(institucion?.roles ?? []) && (
+        <>
+          <div aria-hidden="true" className="h-14 print:hidden" />
+          <Asistente />
+        </>
+      )}
     </Estructura>
   );
 }
