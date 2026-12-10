@@ -5,6 +5,7 @@ import { BookOpen, ClipboardList, Home, Users } from 'lucide-react';
 import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Estructura, type GrupoMenu } from '@/components/soi/Estructura';
+import { useColegio } from '@/components/colegio/Colegio';
 
 const GRUPOS: GrupoMenu[] = [
   {
@@ -27,10 +28,11 @@ export interface TeacherShellUser {
 export function TeacherShell({ user, children, pathname: pathnameProp }: { user: TeacherShellUser | null; children: React.ReactNode; pathname?: string }) {
   const fromRouter = usePathname();
   const pathname = pathnameProp ?? fromRouter ?? '';
+  const colegio = useColegio();
 
   return (
     <Estructura
-      marca={{ titulo: 'Stud.ia', subtitulo: 'Aprendizaje · Profesor', href: '/teacher/dashboard' }}
+      marca={{ titulo: colegio?.nombre ?? 'Stud.ia', subtitulo: colegio ? 'Stud.ia · Profesor' : 'Aprendizaje · Profesor', href: '/teacher/dashboard', logoUrl: colegio?.logo_url }}
       grupos={GRUPOS}
       ruta={pathname}
       activo={(href) => pathname === href || pathname.startsWith(href + '/')}

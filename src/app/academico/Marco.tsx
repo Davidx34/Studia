@@ -137,7 +137,7 @@ export function Marco({ children }: { children: React.ReactNode }) {
           <LogoutButton />
         </>
       }
-      aviso={institucion?.es_demo ? <p className="bg-accent/15 px-4 py-1 text-center text-xs text-fg print:hidden">Colegio de demostración: todos los nombres y las notas son inventados.</p> : null}
+      aviso={institucion?.es_demo ? <p className="bg-accent/15 px-4 py-1 text-center text-xs text-fg print:hidden">Datos de prueba: todos los nombres y las notas son inventados.</p> : null}
     >
       {ruta === '/academico' && institucion?.foto_url && (
         // eslint-disable-next-line @next/next/no-img-element

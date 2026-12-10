@@ -10,6 +10,7 @@ import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { cn } from '@/components/ui/cn';
 import { isThemedStudentRoute } from '@/lib/design/themedRoutes';
 import { cargarMisRoles } from '@/lib/academico/roles';
+import { useColegio } from '@/components/colegio/Colegio';
 
 const NAV = [
   { href: '/dashboard', label: 'Inicio', icon: Home },
@@ -31,6 +32,7 @@ export function StudentShell({ user, children, pathname: pathnameProp }: { user:
   const fromRouter = usePathname();
   const pathname = pathnameProp ?? fromRouter ?? '';
   const themed = isThemedStudentRoute(pathname);
+  const colegio = useColegio();
   const [enColegio, setEnColegio] = useState(false);
   useEffect(() => {
     cargarMisRoles()
@@ -64,8 +66,21 @@ export function StudentShell({ user, children, pathname: pathnameProp }: { user:
 
       <header className={cn('sticky top-0 z-40 backdrop-blur-md border-b', themed ? 'bg-surface/85 border-line' : 'bg-black/30 border-white/10')}>
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 px-4 py-3">
-          <Link href="/dashboard" className={cn('text-2xl font-bold tracking-tight rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', themed ? 'text-fg' : 'text-white')}>
-            Stud<span className={themed ? 'text-accent-text' : 'text-amber-300'}>.</span>ia
+          <Link href="/dashboard" className={cn('flex min-w-0 items-center gap-2 text-2xl font-bold tracking-tight rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', themed ? 'text-fg' : 'text-white')}>
+            {colegio?.logo_url ? (
+              <>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={colegio.logo_url} alt="" className="h-10 w-10 shrink-0 object-contain" />
+                <span className="min-w-0 leading-tight">
+                  <span className="line-clamp-2 text-sm sm:text-base">{colegio.nombre}</span>
+                  <span className="block text-xs font-medium opacity-70">Stud.ia</span>
+                </span>
+              </>
+            ) : (
+              <span>
+                Stud<span className={themed ? 'text-accent-text' : 'text-amber-300'}>.</span>ia
+              </span>
+            )}
           </Link>
 
           <nav aria-label="Principal" className="hidden md:flex items-center gap-1">
