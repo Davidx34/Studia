@@ -30,7 +30,7 @@ REVOKE ALL ON FUNCTION public.escolar_mi_colegio() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.escolar_mi_colegio() TO authenticated;
 
 -- El colegio que ya tenia las cuentas pasa a ser NES (sigue marcado como datos de prueba).
-UPDATE escolar.institucion SET nombre = 'New England School', lema = NULL, color = '#004890', color_secundario = '#c81018',
+UPDATE escolar.institucion SET nombre = 'New England School', lema = '', color = '#004890', color_secundario = '#c81018',
   logo_url = 'https://studia-theta.vercel.app/colegios/nes.png'
 WHERE id = 'd0000000-0000-4000-8000-000000000001';
 
