@@ -91,6 +91,18 @@ export function Tendencia({ serie }: { serie: { etiqueta: string; v: number | nu
 /** Como en la maqueta: lo que va por debajo en rojo y, de ahi para arriba, el mismo azul cada vez mas intenso. */
 const tonoDe = (i: number, total: number) => (i === 0 ? 'bg-danger' : i === total - 1 ? 'bg-primary' : i === 1 ? 'bg-primary/30' : 'bg-primary/60');
 
+/** Barra de niveles de un curso, con los mismos tonos que el resto de las graficas. */
+export function Franja({ nombres, cuentas }: { nombres: readonly string[]; cuentas: readonly number[] }) {
+  const todo = nombres.reduce((s, _, i) => s + (cuentas[i] ?? 0), 0);
+  if (todo === 0) return <span className="block text-xs text-fg-muted">Sin notas</span>;
+  const texto = nombres.map((n, i) => `${n} ${Math.round((100 * (cuentas[i] ?? 0)) / todo)} %`).join(', ');
+  return (
+    <span role="img" aria-label={texto} title={texto} className="flex h-3 gap-0.5 overflow-hidden rounded">
+      {nombres.map((n, i) => (cuentas[i] ? <span key={n} className={tonoDe(i, nombres.length)} style={{ flexGrow: cuentas[i], flexBasis: 0 }} /> : null))}
+    </span>
+  );
+}
+
 export function Niveles({ notas, corte, niveles }: { notas: readonly Nota[]; corte: number; niveles: readonly Nivel[] }) {
   const nombres = nombresNivel(niveles);
   return (
