@@ -83,6 +83,14 @@ export const BLOQUES = {
   calor: 'Mapa de calor',
   tabla: 'Tabla comparativa',
   riesgo: 'Estudiantes en riesgo',
+  consolidado: 'Consolidado por estudiante',
+  perdidas: 'Cuántas pierden',
+  acumulado: 'Acumulado por periodos',
+  desempeno: 'Cuadro de desempeño',
+  honor: 'Cuadro de honor',
+  asistencia: 'Asistencia',
+  recuperaciones: 'Recuperaciones',
+  observador: 'Observador',
   firmas: 'Firmas',
 } as const;
 export type Bloque = keyof typeof BLOQUES;
@@ -90,14 +98,24 @@ export type Bloque = keyof typeof BLOQUES;
 export interface Plantilla {
   nombre: string;
   detalle: string;
+  /** En el orden en que salen en el reporte. */
   bloques: Bloque[];
+  firmas?: string;
+  nota?: string;
 }
+
+export const FIRMAS = 'Coordinación académica, Director(a) de grupo, Acudiente';
 
 export const PLANTILLAS: Plantilla[] = [
   { nombre: 'Rendimiento general', detalle: 'Todo de un vistazo', bloques: ['ideas', 'cifras', 'barras', 'tendencia', 'niveles', 'calor', 'riesgo'] },
   { nombre: 'Consolidado por curso', detalle: 'Cursos y asignaturas cruzados', bloques: ['cifras', 'barras', 'calor', 'tabla', 'firmas'] },
   { nombre: 'Reprobación y riesgo', detalle: 'Quién necesita apoyo', bloques: ['ideas', 'cifras', 'niveles', 'riesgo'] },
   { nombre: 'Informe para acudientes', detalle: 'Claro y con firmas', bloques: ['cifras', 'tendencia', 'niveles', 'firmas'] },
+  { nombre: 'Sábana de notas', detalle: 'Cada estudiante, con puesto', bloques: ['consolidado', 'firmas'] },
+  { nombre: 'Comisión de evaluación', detalle: 'Para la reunión de cierre', bloques: ['cifras', 'perdidas', 'desempeno', 'recuperaciones', 'riesgo', 'honor', 'firmas'] },
+  { nombre: 'Acumulado del año', detalle: 'Periodo a periodo', bloques: ['tendencia', 'acumulado', 'consolidado'] },
+  { nombre: 'Asistencia', detalle: 'Faltas, retardos y evasiones', bloques: ['asistencia', 'firmas'] },
+  { nombre: 'Convivencia', detalle: 'Casos del observador', bloques: ['observador', 'asistencia', 'firmas'] },
 ];
 
 /** Lo guardado por la persona en su equipo; se descarta lo que no se entienda. */
@@ -108,7 +126,8 @@ export function leerPlantillas(texto: string | null): Plantilla[] {
     return v.flatMap((p) => {
       const nombre = typeof p?.nombre === 'string' ? p.nombre.trim().slice(0, 40) : '';
       const bloques = Array.isArray(p?.bloques) ? (p.bloques.filter((b: unknown) => typeof b === 'string' && b in BLOQUES) as Bloque[]) : [];
-      return nombre && bloques.length ? [{ nombre, detalle: 'Mi plantilla', bloques }] : [];
+      const texto = (v: unknown, tope: number) => (typeof v === 'string' ? v.slice(0, tope) : undefined);
+      return nombre && bloques.length ? [{ nombre, detalle: 'Mi plantilla', bloques: Array.from(new Set(bloques)), firmas: texto(p.firmas, 200), nota: texto(p.nota, 300) }] : [];
     });
   } catch {
     return [];
