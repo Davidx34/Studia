@@ -8,10 +8,12 @@ import { createClient } from '@/lib/supabase/client';
 import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria } from '@/lib/academico/colores';
+import { useColegio } from '@/components/colegio/Colegio';
 import { cargarMisRoles, destinoPorPerfil, destinoUnico, opcionesIngreso, type MisRoles } from '@/lib/academico/roles';
 
 export default function InicioPage() {
   const router = useRouter();
+  const colegio = useColegio();
   const [roles, setRoles] = useState<MisRoles | null>(null);
   const [mensaje, setMensaje] = useState('');
 
@@ -43,7 +45,11 @@ export default function InicioPage() {
     <div className="theme-scope min-h-dvh bg-bg text-fg">
       <header className="flex items-center gap-3 border-b border-line bg-surface px-4 py-3">
         <span aria-hidden="true" className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-on-primary">S</span>
-        <p className="mr-auto text-lg font-bold">Stud.ia</p>
+        <p className="mr-auto flex items-center gap-2 text-lg font-bold">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {colegio?.logo_url && <img src={colegio.logo_url} alt="" className="h-10 w-10 object-contain" />}
+          {colegio?.nombre ?? 'Stud.ia'}
+        </p>
         <ThemeToggle />
         <LogoutButton />
       </header>

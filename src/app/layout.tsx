@@ -3,6 +3,7 @@ import { OfflineIndicator } from '@/components/offline/OfflineIndicator';
 import { InstallPrompt } from '@/components/offline/InstallPrompt';
 import { Inter } from 'next/font/google';
 import { THEME_INIT_SCRIPT } from '@/lib/design/theme';
+import { AmbienteColegio } from '@/components/colegio/Colegio';
 import './globals.css';
 
 // Tipografia propia (antes: Arial). Se sirve desde el mismo dominio y con font-display: swap.
@@ -68,6 +69,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className={`${inter.variable} font-sans antialiased`}>
         {children}
+        <AmbienteColegio />
         <OfflineIndicator />
         <InstallPrompt />
       </body>
