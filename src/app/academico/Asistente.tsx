@@ -1,6 +1,6 @@
 'use client';
 
-// Asistente del docente: boton flotante en el SOI. La conversacion vive solo mientras la pantalla esta abierta.
+// Asistente del SOI: boton flotante en el SOI. La conversacion vive solo mientras la pantalla esta abierta.
 import { useEffect, useRef, useState } from 'react';
 import { MessageCircle, Send, X } from 'lucide-react';
 
@@ -9,9 +9,12 @@ interface Turno {
   texto: string;
 }
 
-const SUGERENCIAS = ['¿Qué hago primero hoy?', '¿Quiénes necesitan más apoyo?', '¿Qué curso va peor y por qué?', '¿Quiénes bajaron este periodo?'];
+const SUGERENCIAS = {
+  docente: ['¿Qué hago primero hoy?', '¿Quiénes necesitan más apoyo?', '¿Qué curso va peor y por qué?', '¿Quiénes bajaron este periodo?'],
+  direccion: ['¿Qué es lo más urgente?', '¿Qué cursos hay que revisar?', '¿Mejoramos frente al periodo anterior?', '¿Dónde se concentra la reprobación?'],
+};
 
-export function Asistente() {
+export function Asistente({ para = 'docente' }: { para?: keyof typeof SUGERENCIAS }) {
   const [abierto, setAbierto] = useState(false);
   const [turnos, setTurnos] = useState<Turno[]>([]);
   const [texto, setTexto] = useState('');
@@ -71,9 +74,9 @@ export function Asistente() {
       <div aria-live="polite" className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 text-sm">
         {turnos.length === 0 && (
           <>
-            <p className="text-fg-muted">Pregunta sobre tus cursos del periodo actual.</p>
+            <p className="text-fg-muted">{para === 'docente' ? 'Pregunta sobre tus cursos del periodo actual.' : 'Pregunta sobre los resultados y cursos a tu cargo en el periodo actual.'}</p>
             <div className="flex flex-wrap gap-2">
-              {SUGERENCIAS.map((s) => (
+              {SUGERENCIAS[para].map((s) => (
                 <button key={s} type="button" onClick={() => void enviar(s)} className="min-h-[40px] rounded-xl border border-line px-3 text-left hover:bg-surface-2">
                   {s}
                 </button>
@@ -105,7 +108,7 @@ export function Asistente() {
             <Send aria-hidden="true" className="h-5 w-5" />
           </button>
         </div>
-        <p className="text-xs text-fg-muted">A la IA no se envían los nombres de tus estudiantes. Puede equivocarse: revisa antes de decidir.</p>
+        <p className="text-xs text-fg-muted">A la IA no se envían los nombres de estudiantes ni de docentes. Puede equivocarse: revisa antes de decidir.</p>
       </form>
     </section>
   );

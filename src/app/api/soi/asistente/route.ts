@@ -7,9 +7,12 @@ import { nombreGrupo } from '@/lib/academico/notas';
 import type { Consolidado } from '@/lib/academico/consolidado';
 import type { Contexto } from '@/lib/academico/datos';
 import type { FilaResumen } from '@/lib/academico/reportes';
-import { armarFicha, mostrarNombres, ocultarNombres, personasDe, preguntarGroq, type Turno } from '@/lib/soi/asistente';
+import { armarFicha, mostrarNombres, ocultarNombres, personasDe, preguntarGroq, SISTEMA, type Persona, type Turno } from '@/lib/soi/asistente';
+import { docentesDe, fichaDireccion, SISTEMA_DIRECCION } from '@/lib/soi/direccion';
+import type { Seguimiento } from '@/lib/academico/coordinacion';
+import type { Tablero } from '@/lib/academico/tablero';
 
-// Asistente del docente. Los datos se leen con la sesion de quien pregunta (mismos permisos que en pantalla) y solo se lee: no cambia nada.
+// Asistente del SOI: docente (sus cursos) o rectoria y coordinacion (su alcance). Los datos se leen con la sesion de quien pregunta (mismos permisos que en pantalla) y solo se lee: no cambia nada.
 export const maxDuration = 30;
 
 const MAX = 500;
@@ -40,7 +43,8 @@ export async function POST(req: NextRequest) {
 
     const institucion = (await leer<Contexto>('escolar_contexto')).instituciones[0];
     const roles = institucion?.roles ?? [];
-    if (!institucion || !roles.includes('docente') || roles.some((r) => r === 'rector' || r === 'coordinador' || r === 'secretaria')) return error('El asistente por ahora es solo para docentes.', 403);
+    const direccion = roles.includes('rector') || roles.includes('coordinador');
+    if (!institucion || (!direccion && (!roles.includes('docente') || roles.includes('secretaria')))) return error('El asistente aún no está disponible para tu cargo.', 403);
 
     const llave = process.env.GROQ_API_KEY?.trim();
     if (!llave) return error('El asistente aún no está configurado.', 503);
@@ -57,16 +61,34 @@ export async function POST(req: NextRequest) {
     if (!periodo) return error('El colegio aún no tiene periodos.', 409);
 
     const notasDe = async (id: string) => aplanar((await leer<Consolidado>('escolar_reporte_notas', { p_institucion: institucion.id, p_periodo: id })).estudiantes);
-    const [filas, todas, previas] = await Promise.all([
-      leer<FilaResumen[]>('escolar_resumen', { p_institucion: institucion.id, p_periodo: periodo.id }),
-      notasDe(periodo.id),
-      periodos[i - 1] ? notasDe(periodos[i - 1].id).catch(() => [] as Nota[]) : Promise.resolve([] as Nota[]),
-    ]);
-    const dictadas = new Set(filas.map((f) => `${nombreGrupo(f.grado, f.letra)}|${f.asignatura}`));
-    const mias = (lista: Nota[]) => lista.filter((x) => dictadas.has(`${x.curso}|${x.asignatura}`));
-    const notas = mias(todas);
-    const antes = mias(previas);
-    const personas = personasDe([...antes, ...notas]);
+    const previasDe = () => (periodos[i - 1] ? notasDe(periodos[i - 1].id).catch(() => [] as Nota[]) : Promise.resolve([] as Nota[]));
+    const comun = { periodo: periodo.nombre, cerrado: periodo.cerrado, corte: institucion.nota_aprobacion, maximo: institucion.escala_max };
+    const args = { p_institucion: institucion.id, p_periodo: periodo.id };
+
+    let personas: Persona[];
+    let ficha: (mencionados: string[]) => string;
+    if (direccion) {
+      const [notas, antes, seguimiento, tablero] = await Promise.all([
+        notasDe(periodo.id),
+        previasDe(),
+        leer<Seguimiento>('escolar_coordinacion', args),
+        // El tablero general no lo ve la coordinacion de area.
+        leer<Tablero>('escolar_tablero', args).catch(() => null),
+      ]);
+      const estudiantes = personasDe([...antes, ...notas]);
+      const docentes = docentesDe(seguimiento.cursos);
+      personas = [...docentes, ...estudiantes];
+      ficha = (mencionados) => fichaDireccion({ ...comun, areas: seguimiento.alcance, notas, antes, cursos: seguimiento.cursos, tablero, estudiantes, docentes, mencionados, hoy: new Date() });
+    } else {
+      const [filas, todas, previas] = await Promise.all([leer<FilaResumen[]>('escolar_resumen', args), notasDe(periodo.id), previasDe()]);
+      const dictadas = new Set(filas.map((f) => `${nombreGrupo(f.grado, f.letra)}|${f.asignatura}`));
+      const mias = (lista: Nota[]) => lista.filter((x) => dictadas.has(`${x.curso}|${x.asignatura}`));
+      const notas = mias(todas);
+      const antes = mias(previas);
+      const estudiantes = personasDe([...antes, ...notas]);
+      personas = estudiantes;
+      ficha = (mencionados) => armarFicha({ ...comun, filas, notas, antes, personas: estudiantes, mencionados });
+    }
 
     const mencionados = new Set<string>();
     const ocultos = turnos.map((t) => {
@@ -74,9 +96,8 @@ export async function POST(req: NextRequest) {
       o.mencionados.forEach((c) => mencionados.add(c));
       return { rol: t.rol, texto: o.texto };
     });
-    const ficha = armarFicha({ periodo: periodo.nombre, cerrado: periodo.cerrado, corte: institucion.nota_aprobacion, maximo: institucion.escala_max, filas, notas, antes, personas, mencionados: Array.from(mencionados) });
 
-    const respuesta = await preguntarGroq(ficha, ocultos, llave);
+    const respuesta = await preguntarGroq(ficha(Array.from(mencionados)), ocultos, llave, fetch, direccion ? SISTEMA_DIRECCION : SISTEMA);
     if (!respuesta) return error('El asistente no pudo responder. Inténtalo en un momento.', 502);
     return NextResponse.json({ respuesta: mostrarNombres(respuesta, personas) });
   } catch (e) {
