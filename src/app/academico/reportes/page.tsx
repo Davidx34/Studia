@@ -2,11 +2,14 @@
 
 // Reportes graficos del SOI: plantillas, filtros, bloques que se activan o se quitan, detalle al tocar una barra, PDF (impresion) y Excel (CSV).
 // El alcance (que cursos y que estudiantes) lo decide la base segun el rol.
-import { useEffect, useRef, useState } from 'react';
-import { BLOQUES, PLANTILLAS, aplanar, cargarNotasReporte, conclusiones, filtrar, leerPlantillas, pctReprobadas, porEstudiante, promedio, type Bloque, type Nota, type Plantilla } from '@/lib/academico/reporteGrafico';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { BLOQUES, FIRMAS, PLANTILLAS, aplanar, cargarNotasReporte, conclusiones, filtrar, leerPlantillas, pctReprobadas, porEstudiante, promedio, type Bloque, type Nota, type Plantilla } from '@/lib/academico/reporteGrafico';
 import { aCsv } from '@/lib/academico/reportes';
 import { useColegio } from '../Marco';
 import { Barras, Caja, Calor, Indicador, Lista, Niveles, Tabla, Tendencia } from './Bloques';
+import { cargarComplementos, filtrarFilas, matriz, type Complementos } from '@/lib/academico/reporteCompleto';
+import { hoyColombia } from '@/lib/academico/asistencia';
+import { Acumulado, Asistencia, Consolidado, CuadroHonor, Desempeno, Observador, Perdidas, Recuperaciones } from './Detallados';
 
 const CAMPO = 'min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg';
 const BOTON = 'min-h-[40px] w-full rounded-xl border border-line-strong px-3 text-sm font-medium hover:bg-surface-2 disabled:opacity-50';
@@ -27,7 +30,15 @@ export default function ReportesPage() {
   const [asignatura, setAsignatura] = useState('');
   const [corte, setCorte] = useState(corteBase);
   const [elegida, setElegida] = useState<Plantilla>(PLANTILLAS[0]);
-  const [bloques, setBloques] = useState<ReadonlySet<Bloque>>(new Set(PLANTILLAS[0].bloques));
+  const [bloques, setBloques] = useState<Bloque[]>(PLANTILLAS[0].bloques);
+  const [curso, setCurso] = useState('');
+  const [soloPierden, setSoloPierden] = useState(false);
+  const [horizontal, setHorizontal] = useState(false);
+  const [firmas, setFirmas] = useState(FIRMAS);
+  const [nota, setNota] = useState('');
+  const [desde, setDesde] = useState(() => hoyColombia(new Date(Date.now() - 90 * 86_400_000)));
+  const [hasta, setHasta] = useState(() => hoyColombia());
+  const [extra, setExtra] = useState<{ de: string; datos: Complementos | null; fallo: string }>({ de: '', datos: null, fallo: '' });
   const [propias, setPropias] = useState<Plantilla[]>([]);
   const [nombreNueva, setNombreNueva] = useState('');
   const [carga, setCarga] = useState<Carga>({ de: '', porPeriodo: null, parcial: false, fallo: '' });
@@ -59,6 +70,20 @@ export default function ReportesPage() {
     if (detalle) dialogo.current?.showModal();
   }, [detalle]);
 
+  // Asistencia, recuperaciones y observador solo se consultan si el reporte los pide.
+  const pideExtra = bloques.some((b) => b === 'asistencia' || b === 'recuperaciones' || b === 'observador');
+  const llaveExtra = `${periodo.id}|${desde}|${hasta}`;
+  useEffect(() => {
+    if (!pideExtra || !desde || !hasta) return;
+    let vivo = true;
+    cargarComplementos(institucion.id, periodo.id, desde, hasta)
+      .then((datos) => vivo && setExtra({ de: llaveExtra, datos, fallo: '' }))
+      .catch((e: { code?: string }) => vivo && setExtra({ de: llaveExtra, datos: null, fallo: e.code === 'PGRST202' ? 'Este bloque necesita una actualización de la base de datos que aún no está instalada.' : e.code === '22023' ? 'Revisa las fechas: máximo un año.' : 'No se pudo cargar este bloque.' }));
+    return () => {
+      vivo = false;
+    };
+  }, [pideExtra, institucion.id, periodo.id, desde, hasta, llaveExtra]);
+
   const actual = carga.de === periodo.id ? carga : null;
   const lista = actual?.porPeriodo ?? null;
   const delPeriodo = lista?.[lista.length - 1]?.notas ?? [];
@@ -66,20 +91,36 @@ export default function ReportesPage() {
   const asignaturas = Array.from(new Set(delPeriodo.map((x) => x.asignatura)));
   const elGrado = grado !== null && grados.includes(grado) ? grado : null;
   const laAsignatura = asignaturas.includes(asignatura) ? asignatura : '';
-  const notas = filtrar(delPeriodo, elGrado, laAsignatura);
-  const serie = (lista ?? []).map((p) => ({ etiqueta: `Periodo ${p.numero}`, notas: filtrar(p.notas, elGrado, laAsignatura) }));
+  const cursos = Array.from(new Set(filtrar(delPeriodo, elGrado, '').map((x) => x.curso)));
+  const elCurso = cursos.includes(curso) ? curso : '';
+  const acotar = (l: Nota[]) => filtrar(l, elGrado, laAsignatura).filter((x) => !elCurso || x.curso === elCurso);
+  const notas = acotar(delPeriodo);
+  const serie = (lista ?? []).map((p) => ({ etiqueta: `Periodo ${p.numero}`, notas: acotar(p.notas) }));
+  const porGrado = elGrado === null && !elCurso;
   const anterior = serie.length > 1 && serie[serie.length - 2].notas.length ? serie[serie.length - 2].notas : null;
   // Con un grado elegido se comparan sus cursos; con todos, los grados.
-  const comparar = (x: Nota) => (elGrado === null ? `${x.grado}.º` : x.curso);
+  const comparar = (x: Nota) => (porGrado ? `${x.grado}.º` : x.curso);
   const estudiantes = porEstudiante(notas, corte);
   const antes = anterior ? porEstudiante(anterior, corte) : null;
   const enRiesgo = (l: { perdidas: number }[]) => l.filter((e) => e.perdidas > 0).length;
-  const alcance = [elGrado === null ? 'Todos los grados' : `Grado ${elGrado}.º`, laAsignatura || 'Todas las asignaturas', periodo.nombre].join(' · ');
-  const hay = (b: Bloque) => bloques.has(b);
+  const alcance = [elCurso ? `Curso ${elCurso}` : elGrado === null ? 'Todos los grados' : `Grado ${elGrado}.º`, laAsignatura || 'Todas las asignaturas', periodo.nombre].join(' · ');
+  const hay = (b: Bloque) => bloques.includes(b);
+  const datos = extra.de === llaveExtra ? extra.datos : null;
+  const falloExtra = extra.de === llaveExtra ? extra.fallo : '';
 
   const usar = (p: Plantilla) => {
     setElegida(p);
-    setBloques(new Set(p.bloques));
+    setBloques(p.bloques);
+    setFirmas(p.firmas ?? FIRMAS);
+    setNota(p.nota ?? '');
+  };
+  const mover = (b: Bloque, paso: -1 | 1) => {
+    const i = bloques.indexOf(b);
+    const j = i + paso;
+    if (i < 0 || j < 0 || j >= bloques.length) return;
+    const otro = [...bloques];
+    [otro[i], otro[j]] = [otro[j], otro[i]];
+    setBloques(otro);
   };
   const recordar = (quedan: Plantilla[]) => {
     setPropias(quedan);
@@ -91,20 +132,131 @@ export default function ReportesPage() {
   };
   const guardar = () => {
     const nombre = nombreNueva.trim().slice(0, 40);
-    if (!nombre || bloques.size === 0 || PLANTILLAS.some((p) => p.nombre === nombre)) return;
-    const nueva: Plantilla = { nombre, detalle: 'Mi plantilla', bloques: TODOS_LOS_BLOQUES.filter(hay) };
+    if (!nombre || bloques.length === 0 || PLANTILLAS.some((p) => p.nombre === nombre)) return;
+    const nueva: Plantilla = { nombre, detalle: 'Mi plantilla', bloques, firmas, nota };
     recordar([...propias.filter((p) => p.nombre !== nombre), nueva]);
     setElegida(nueva);
     setNombreNueva('');
   };
   const exportar = () => {
-    const filas = estudiantes.map((e) => [e.nombre, e.curso, e.promedio, e.perdidas]);
+    const columnas = Array.from(new Set(notas.map((x) => x.asignatura)));
+    const filas = matriz(notas, corte).map((f) => [f.puesto, f.nombre, f.curso, ...columnas.map((c) => f.notas[c] ?? null), f.promedio, f.perdidas]);
     const enlace = document.createElement('a');
     // La marca inicial hace que Excel reconozca las tildes.
-    enlace.href = URL.createObjectURL(new Blob(['﻿' + aCsv([['Estudiante', 'Curso', 'Promedio', 'Asignaturas por debajo'], ...filas])], { type: 'text/csv;charset=utf-8' }));
+    enlace.href = URL.createObjectURL(new Blob(['﻿' + aCsv([['Puesto', 'Estudiante', 'Curso', ...columnas, 'Promedio', 'Asignaturas por debajo'], ...filas])], { type: 'text/csv;charset=utf-8' }));
     enlace.download = `reporte-periodo-${periodo.numero}.csv`;
     enlace.click();
     URL.revokeObjectURL(enlace.href);
+  };
+
+  const pendiente = (titulo: string, listo: React.ReactNode) => (
+    <Caja titulo={titulo}>{falloExtra ? <p role="alert" className="text-sm text-danger">{falloExtra}</p> : !datos ? <p role="status" className="text-sm text-fg-muted">Calculando…</p> : listo}</Caja>
+  );
+  const pintar = (b: Bloque): React.ReactNode => {
+    switch (b) {
+      case 'ideas':
+        return (
+          <section className="break-inside-avoid rounded-2xl bg-primary/10 p-4 lg:col-span-12">
+            <h2 className="mb-1 text-sm font-semibold">Lo más importante</h2>
+            <ul className="list-disc space-y-0.5 pl-5 text-sm">
+              {conclusiones(notas, anterior, corte, comparar).map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </section>
+        );
+      case 'cifras':
+        return (
+          <>
+            <Indicador titulo="Promedio" valor={promedio(notas)} antes={anterior && promedio(anterior)} subirEsBueno detalle="Sin periodo anterior" />
+            <Indicador titulo="Definitivas por debajo" valor={pctReprobadas(notas, corte)} antes={anterior && pctReprobadas(anterior, corte)} sufijo=" %" detalle="Sin periodo anterior" />
+            <Indicador titulo="Estudiantes en riesgo" valor={enRiesgo(estudiantes)} antes={antes && enRiesgo(antes)} detalle={`de ${estudiantes.length}`} />
+            <Indicador titulo="Sin nada por debajo" valor={estudiantes.length - enRiesgo(estudiantes)} antes={antes && antes.length - enRiesgo(antes)} subirEsBueno detalle={`de ${estudiantes.length}`} />
+          </>
+        );
+      case 'barras':
+        return (
+          <Caja titulo={porGrado ? 'Promedio por grado' : 'Promedio por curso'} ancho={hay('tendencia') ? 'medio' : 'completo'}>
+            <Barras notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} abrir={setDetalle} />
+          </Caja>
+        );
+      case 'tendencia':
+        return (
+          <Caja titulo="Tendencia" detalle="promedio por periodo" ancho={hay('barras') ? 'medio' : 'completo'}>
+            <Tendencia serie={serie.map((s) => ({ etiqueta: s.etiqueta, v: promedio(s.notas) }))} />
+          </Caja>
+        );
+      case 'niveles':
+        return (
+          <Caja titulo="Niveles de desempeño por asignatura">
+            <Niveles notas={notas} corte={corte} niveles={niveles} />
+          </Caja>
+        );
+      case 'calor':
+        return (
+          <Caja titulo={`Mapa de calor: ${porGrado ? 'grado' : 'curso'} y asignatura`} detalle={`en rojo, promedio por debajo de ${corte}`}>
+            <Calor notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} />
+          </Caja>
+        );
+      case 'tabla':
+        return (
+          <Caja titulo="Tabla comparativa">
+            <Tabla notas={notas} corte={corte} />
+          </Caja>
+        );
+      case 'riesgo':
+        return (
+          <Caja titulo="Estudiantes en riesgo" detalle="toca un título para ordenar">
+            <Lista notas={notas} corte={corte} soloRiesgo tope={10} />
+          </Caja>
+        );
+      case 'consolidado':
+        return (
+          <Caja titulo="Consolidado por estudiante" detalle="puesto dentro de su curso">
+            <Consolidado notas={notas} corte={corte} soloPierden={soloPierden} />
+          </Caja>
+        );
+      case 'perdidas':
+        return (
+          <Caja titulo="Cuántas asignaturas pierden">
+            <Perdidas notas={notas} corte={corte} por={comparar} />
+          </Caja>
+        );
+      case 'acumulado':
+        return (
+          <Caja titulo="Acumulado por periodos">
+            <Acumulado serie={serie} corte={corte} />
+          </Caja>
+        );
+      case 'desempeno':
+        return (
+          <Caja titulo="Cuadro de desempeño por asignatura">
+            <Desempeno notas={notas} corte={corte} niveles={niveles} />
+          </Caja>
+        );
+      case 'honor':
+        return (
+          <Caja titulo="Cuadro de honor" detalle="diez mejores promedios sin asignaturas perdidas">
+            <CuadroHonor notas={notas} corte={corte} />
+          </Caja>
+        );
+      case 'asistencia':
+        return pendiente('Asistencia', datos && <Asistencia filas={filtrarFilas(datos.asistencia, elGrado, elCurso, laAsignatura)} porCurso={!porGrado} />);
+      case 'recuperaciones':
+        return pendiente('Recuperaciones', datos && <Recuperaciones filas={filtrarFilas(datos.recuperaciones, elGrado, elCurso, laAsignatura)} corte={corte} />);
+      case 'observador':
+        return pendiente('Observador', datos && (datos.observador ? <Observador filas={filtrarFilas(datos.observador, elGrado, elCurso, '')} /> : <p className="text-sm text-fg-muted">Tu cargo no ve el observador.</p>));
+      case 'firmas':
+        return (
+          <div className="flex break-inside-avoid flex-wrap gap-8 pt-12 lg:col-span-12">
+            {firmas.split(',').map((f) => f.trim()).filter(Boolean).map((f, i) => (
+              <p key={`${f}${i}`} className="min-w-[10rem] flex-1 border-t border-fg pt-1 text-xs">
+                {f}
+              </p>
+            ))}
+          </div>
+        );
+    }
   };
 
   return (
@@ -123,7 +275,7 @@ export default function ReportesPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 xl:grid-cols-[15rem_1fr] print:block">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[15rem_minmax(0,1fr)] print:block">
         <aside aria-label="Opciones del reporte" className="space-y-3 self-start rounded-2xl border border-line bg-surface p-3 print:hidden">
           <label className="block text-xs text-fg-muted">
             Periodo
@@ -148,6 +300,17 @@ export default function ReportesPage() {
             </select>
           </label>
           <label className="block text-xs text-fg-muted">
+            Curso
+            <select className={CAMPO} value={elCurso} onChange={(e) => setCurso(e.target.value)}>
+              <option value="">Todos</option>
+              {cursos.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block text-xs text-fg-muted">
             Asignatura
             <select className={CAMPO} value={laAsignatura} onChange={(e) => setAsignatura(e.target.value)}>
               <option value="">Todas</option>
@@ -163,15 +326,53 @@ export default function ReportesPage() {
             {corte !== corteBase && ` (la del colegio es ${corteBase})`}
             <input type="range" className="w-full" min={Math.max(institucion.escala_min, corteBase - 15)} max={Math.min(institucion.escala_max, corteBase + 20)} value={corte} onChange={(e) => setCorte(Number(e.target.value))} />
           </label>
+          {(hay('asistencia') || hay('observador')) && (
+            <div className="grid grid-cols-2 gap-2 xl:grid-cols-1">
+              {([['Desde', desde, setDesde], ['Hasta', hasta, setHasta]] as const).map(([t, v, poner]) => (
+                <label key={t} className="block text-xs text-fg-muted">
+                  {t}
+                  <input type="date" className={CAMPO} value={v} onChange={(e) => poner(e.target.value)} />
+                </label>
+              ))}
+            </div>
+          )}
           <fieldset>
-            <legend className="mb-1 text-xs text-fg-muted">Qué incluye</legend>
-            {TODOS_LOS_BLOQUES.map((b) => (
-              <label key={b} className="flex min-h-[28px] items-center gap-2 text-sm">
-                <input type="checkbox" checked={hay(b)} onChange={(e) => setBloques(new Set(TODOS_LOS_BLOQUES.filter((x) => (x === b ? e.target.checked : hay(x)))))} />
-                {BLOQUES[b]}
-              </label>
+            <legend className="mb-1 text-xs text-fg-muted">Qué incluye (las flechas cambian el orden)</legend>
+            {[...bloques, ...TODOS_LOS_BLOQUES.filter((b) => !hay(b))].map((b) => (
+              <div key={b} className="flex min-h-[28px] items-center gap-1">
+                <label className="mr-auto flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={hay(b)} onChange={(e) => setBloques(e.target.checked ? [...bloques, b] : bloques.filter((x) => x !== b))} />
+                  {BLOQUES[b]}
+                </label>
+                {hay(b) &&
+                  ([-1, 1] as const).map((paso) => (
+                    <button key={paso} type="button" onClick={() => mover(b, paso)} aria-label={`${paso < 0 ? 'Subir' : 'Bajar'} ${BLOQUES[b]}`} className="h-7 w-7 shrink-0 rounded border border-line text-xs hover:bg-surface-2">
+                      {paso < 0 ? '↑' : '↓'}
+                    </button>
+                  ))}
+              </div>
             ))}
           </fieldset>
+          {hay('consolidado') && (
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={soloPierden} onChange={(e) => setSoloPierden(e.target.checked)} />
+              Solo quienes pierden alguna
+            </label>
+          )}
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={horizontal} onChange={(e) => setHorizontal(e.target.checked)} />
+            Imprimir en horizontal
+          </label>
+          {hay('firmas') && (
+            <label className="block text-xs text-fg-muted">
+              Firmas (separadas por comas)
+              <input className={CAMPO} value={firmas} maxLength={200} onChange={(e) => setFirmas(e.target.value)} />
+            </label>
+          )}
+          <label className="block text-xs text-fg-muted">
+            Nota al pie
+            <textarea className={`${CAMPO} py-2`} rows={2} value={nota} maxLength={300} onChange={(e) => setNota(e.target.value)} />
+          </label>
           <button type="button" onClick={() => window.print()} className="min-h-[40px] w-full rounded-xl bg-primary px-3 text-sm font-semibold text-on-primary">
             Imprimir o guardar PDF
           </button>
@@ -227,65 +428,13 @@ export default function ReportesPage() {
 
           {lista && notas.length > 0 && (
             <div className="grid gap-3 lg:grid-cols-12 print:block print:space-y-3">
-              {hay('ideas') && (
-                <section className="break-inside-avoid rounded-2xl bg-primary/10 p-4 lg:col-span-12">
-                  <h2 className="mb-1 text-sm font-semibold">Lo más importante</h2>
-                  <ul className="list-disc space-y-0.5 pl-5 text-sm">
-                    {conclusiones(notas, anterior, corte, comparar).map((c) => (
-                      <li key={c}>{c}</li>
-                    ))}
-                  </ul>
-                </section>
-              )}
-              {hay('cifras') && (
-                <>
-                  <Indicador titulo="Promedio" valor={promedio(notas)} antes={anterior && promedio(anterior)} subirEsBueno detalle="Sin periodo anterior" />
-                  <Indicador titulo="Definitivas por debajo" valor={pctReprobadas(notas, corte)} antes={anterior && pctReprobadas(anterior, corte)} sufijo=" %" detalle="Sin periodo anterior" />
-                  <Indicador titulo="Estudiantes en riesgo" valor={enRiesgo(estudiantes)} antes={antes && enRiesgo(antes)} detalle={`de ${estudiantes.length}`} />
-                  <Indicador titulo="Sin nada por debajo" valor={estudiantes.length - enRiesgo(estudiantes)} antes={antes && antes.length - enRiesgo(antes)} subirEsBueno detalle={`de ${estudiantes.length}`} />
-                </>
-              )}
-              {hay('barras') && (
-                <Caja titulo={elGrado === null ? 'Promedio por grado' : 'Promedio por curso'} ancho={hay('tendencia') ? 'medio' : 'completo'}>
-                  <Barras notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} abrir={setDetalle} />
-                </Caja>
-              )}
-              {hay('tendencia') && (
-                <Caja titulo="Tendencia" detalle="promedio por periodo" ancho={hay('barras') ? 'medio' : 'completo'}>
-                  <Tendencia serie={serie.map((s) => ({ etiqueta: s.etiqueta, v: promedio(s.notas) }))} />
-                </Caja>
-              )}
-              {hay('niveles') && (
-                <Caja titulo="Niveles de desempeño por asignatura">
-                  <Niveles notas={notas} corte={corte} niveles={niveles} />
-                </Caja>
-              )}
-              {hay('calor') && (
-                <Caja titulo={`Mapa de calor: ${elGrado === null ? 'grado' : 'curso'} y asignatura`} detalle={`en rojo, promedio por debajo de ${corte}`}>
-                  <Calor notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} />
-                </Caja>
-              )}
-              {hay('tabla') && (
-                <Caja titulo="Tabla comparativa">
-                  <Tabla notas={notas} corte={corte} />
-                </Caja>
-              )}
-              {hay('riesgo') && (
-                <Caja titulo="Estudiantes en riesgo" detalle="toca un título para ordenar">
-                  <Lista notas={notas} corte={corte} soloRiesgo tope={10} />
-                </Caja>
-              )}
-              {hay('firmas') && (
-                <div className="flex break-inside-avoid flex-wrap gap-8 pt-12 lg:col-span-12">
-                  {['Coordinación académica', 'Director(a) de grupo', 'Acudiente'].map((f) => (
-                    <p key={f} className="min-w-[10rem] flex-1 border-t border-fg pt-1 text-xs">
-                      {f}
-                    </p>
-                  ))}
-                </div>
-              )}
+              {bloques.map((b) => (
+                <Fragment key={b}>{pintar(b)}</Fragment>
+              ))}
             </div>
           )}
+          {nota && <p className="whitespace-pre-wrap border-t border-line pt-2 text-xs text-fg-muted">{nota}</p>}
+          {horizontal && <style>{'@page { size: landscape; }'}</style>}
         </article>
       </div>
 
