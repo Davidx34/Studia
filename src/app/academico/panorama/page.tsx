@@ -1,12 +1,34 @@
 'use client';
 
-// Panorama del aprendizaje por grado y asignatura: que cursos estan conectados, cuantos estudiantes participan y como avanzan.
+// Aprendizaje del colegio: el analisis del proceso (rectoria y coordinacion) y la participacion por grado y asignatura.
 import { useEffect, useState } from 'react';
 import { agruparPanorama, cargarPanorama, type FilaPanorama } from '@/lib/academico/aprendizaje';
 import { porcentaje } from '@/lib/academico/reportes';
 import { useColegio } from '../Marco';
+import { Direccion } from './Direccion';
 
 export default function PanoramaPage() {
+  const { institucion } = useColegio();
+  const dirige = institucion.roles.some((r) => r === 'rector' || r === 'coordinador');
+  const [vista, setVista] = useState<'proceso' | 'participacion'>(dirige ? 'proceso' : 'participacion');
+  return (
+    <>
+      <h1 className="text-2xl font-bold">Aprendizaje del colegio</h1>
+      {dirige && (
+        <div role="group" aria-label="Vista" className="flex flex-wrap gap-1">
+          {([['proceso', 'Análisis del proceso'], ['participacion', 'Participación por grado']] as const).map(([v, nombre]) => (
+            <button key={v} type="button" aria-pressed={v === vista} onClick={() => setVista(v)} className={`min-h-[44px] rounded-xl border px-4 text-sm ${v === vista ? 'border-primary bg-primary/10 font-semibold text-primary-text' : 'border-line text-fg-muted'}`}>
+              {nombre}
+            </button>
+          ))}
+        </div>
+      )}
+      {vista === 'proceso' ? <Direccion /> : <Participacion />}
+    </>
+  );
+}
+
+function Participacion() {
   const { institucion } = useColegio();
   const [filas, setFilas] = useState<FilaPanorama[] | null>(null);
   const [fallo, setFallo] = useState('');
@@ -23,7 +45,6 @@ export default function PanoramaPage() {
 
   return (
     <>
-      <h1 className="text-2xl font-bold">Aprendizaje por grado</h1>
       <p className="text-sm text-fg-muted">
         {conectados} de {filas.length} cursos-asignatura tienen una clase de Stud.ia vinculada. Se muestra participación y avance; es un apoyo para ver dónde acompañar, no una calificación de docentes.
       </p>
