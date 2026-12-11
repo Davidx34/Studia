@@ -10,7 +10,7 @@ import { AMBAR, AZUL, Columnas, Dona, GRIS, ROJO, VERDE } from '../reportes/Graf
 import { Ficha, tip } from '../reportes/Interactivo';
 import { useColegio } from '../Marco';
 
-const COLOR_PERFIL: Record<Perfil, string> = { solido: VERDE, persevera: 'rgb(var(--c-v7))', avanza: AZUL, se_atasca: ROJO, poco_constante: AMBAR, sin_evidencia: GRIS };
+export const COLOR_PERFIL: Record<Perfil, string> = { solido: VERDE, persevera: 'rgb(var(--c-v7))', avanza: AZUL, se_atasca: ROJO, poco_constante: AMBAR, sin_evidencia: GRIS };
 const COLOR_CRUCE: Record<Cruce, string> = { coincide: VERDE, nota_sin_dominio: AMBAR, dominio_sin_nota: AZUL, ambos_bajos: ROJO, sin_evidencia: GRIS };
 const num = (v: number | null, sufijo = ' %') => (v === null ? '—' : `${v}${sufijo}`);
 const fondo = (v: number, corte: number) => `rgb(var(--c-d${v < corte ? 1 : v < DOMINA ? 2 : 4}) / ${v < corte ? 0.38 : 0.3})`;
@@ -221,7 +221,7 @@ function Cruzado({ lecturas, corte, minima, maxima, elegir }: { lecturas: Lectur
 }
 
 /** Una linea por tema: el punto hueco es el primer intento y el relleno, el ultimo. */
-function Temas({ temas, corte }: { temas: ResumenTema[]; corte: number }) {
+export function Temas({ temas, corte }: { temas: ResumenTema[]; corte: number }) {
   const [todos, setTodos] = useState(false);
   return (
     <>

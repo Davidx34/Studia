@@ -21,6 +21,7 @@ export interface AttemptIn {
   question_id: string;
   was_correct: boolean;
   attempted_at: string;
+  concept_tag?: string | null;
 }
 
 export interface ClassInput {
