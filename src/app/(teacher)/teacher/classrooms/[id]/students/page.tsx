@@ -57,7 +57,7 @@ export default async function ClassroomStudentsPage({ params }: PageProps) {
         </header>
 
         {students && students.length > 0 ? (
-          <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl overflow-hidden">
+          <div className="rounded-2xl border border-line shadow-card bg-surface overflow-hidden">
             {students.map((s) => (
               <div
                 key={s.id}
@@ -82,7 +82,7 @@ export default async function ClassroomStudentsPage({ params }: PageProps) {
             ))}
           </div>
         ) : (
-          <div className="text-center py-8 rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl border-dashed">
+          <div className="text-center py-8 rounded-2xl border border-line shadow-card bg-surface border-dashed">
             <p className="text-sm text-fg-muted">
               Aún no hay estudiantes inscritos. Invita emails abajo (no se envían correos: ver la explicación del formulario).
             </p>

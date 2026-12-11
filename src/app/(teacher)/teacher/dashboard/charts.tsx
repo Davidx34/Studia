@@ -1,4 +1,4 @@
-// Graficas del panel: una sola serie, un solo color y el valor siempre escrito (nunca solo color). Sin librerias.
+// Graficas del panel: el valor siempre escrito (nunca solo color). Sin librerias.
 import { AlertTriangle } from 'lucide-react';
 import type { ClassReport } from '@/lib/teacher/attention';
 
@@ -20,7 +20,7 @@ export function TopicBars({ topics }: { topics: ClassReport['topics'] }) {
               <span className="tabular-nums font-semibold text-fg">{ok} %</span>
             </div>
             <div aria-hidden="true" className="mt-1 h-2 rounded-full bg-surface-2 overflow-hidden">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${ok}%` }} />
+              <div className="h-full rounded-full" style={{ width: `${ok}%`, background: `rgb(var(--c-d${ok < 60 ? 1 : ok < 80 ? 2 : 4}))` }} />
             </div>
             <p className="mt-0.5 text-xs text-fg-muted">
               {t.answers - t.wrong} de {t.answers} bien · {t.students} {t.students === 1 ? 'estudiante' : 'estudiantes'}

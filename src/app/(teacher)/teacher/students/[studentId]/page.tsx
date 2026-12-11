@@ -94,7 +94,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
       </Link>
 
       {/* Perfil grande */}
-      <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-6">
+      <div className="rounded-2xl border border-line shadow-card bg-surface p-6">
         <div className="flex items-start gap-4">
           <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-accent flex items-center justify-center text-on-primary text-2xl font-bold flex-shrink-0">
             {student.full_name?.charAt(0) || student.username.charAt(0)}
@@ -129,7 +129,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
       {/* Layout dos columnas */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Heatmap */}
-        <section className="lg:col-span-2 rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5">
+        <section className="lg:col-span-2 rounded-2xl border border-line shadow-card bg-surface p-5">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold text-fg">Actividad de los últimos 28 días</h3>
             <div className="flex items-center gap-1.5 text-xs text-fg-muted">
@@ -171,7 +171,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
         </section>
 
         {/* Por categoría */}
-        <section className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5">
+        <section className="rounded-2xl border border-line shadow-card bg-surface p-5">
           <h3 className="font-semibold text-fg mb-4">Rendimiento por categoría</h3>
           <div className="space-y-3">
             {categoryStats.map((cat) => {
@@ -219,7 +219,7 @@ export default async function StudentDetailPage({ params }: PageProps) {
       {/* Actividad reciente */}
       <section>
         <h3 className="font-semibold text-fg mb-3">Actividad reciente</h3>
-        <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl divide-y divide-line">
+        <div className="rounded-2xl border border-line shadow-card bg-surface divide-y divide-line">
           {[...inProgress, ...completed].slice(0, 8).map((p) => {
             const m = p.content_modules;
             return (
@@ -286,7 +286,7 @@ function Stat({
         <Icon className="w-3.5 h-3.5" />
       </div>
       <div className="text-lg font-bold text-fg">{value}</div>
-      <div className="text-[10px] text-fg-muted uppercase tracking-wider font-semibold">
+      <div className="text-[10px] text-fg-muted font-semibold">
         {label}
       </div>
     </div>

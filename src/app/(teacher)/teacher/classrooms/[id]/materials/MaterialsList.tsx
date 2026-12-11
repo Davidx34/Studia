@@ -49,7 +49,7 @@ export default function MaterialsList({
   }
 
   return (
-    <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl overflow-hidden">
+    <div className="rounded-2xl border border-line shadow-card bg-surface overflow-hidden">
       {materials.map((m, idx) => (
         <MaterialRow
           key={m.id}

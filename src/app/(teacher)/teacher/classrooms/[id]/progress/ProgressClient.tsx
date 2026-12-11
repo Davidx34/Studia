@@ -170,7 +170,7 @@ export default function ProgressClient({
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl p-1 flex-wrap">
+      <div className="flex gap-1 rounded-xl border border-line shadow-card bg-surface p-1 flex-wrap">
         {(Object.keys(TAB_LABELS) as ProgressTab[]).map((k) => (
           <button
             key={k}
@@ -199,7 +199,7 @@ export default function ProgressClient({
                 className="w-full pl-9 pr-3 py-2 rounded-xl bg-surface border border-line-strong text-sm text-fg placeholder:text-fg-muted focus:outline-none focus:border-primary"
               />
             </div>
-            <div className="flex gap-1 rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl p-1">
+            <div className="flex gap-1 rounded-xl border border-line shadow-card bg-surface p-1">
               {(Object.keys(FILTER_LABELS) as FilterKey[]).map((k) => (
                 <button
                   key={k}
@@ -233,7 +233,7 @@ export default function ProgressClient({
 
           {/* Tabla */}
           {filtered.length === 0 ? (
-            <div className="text-center py-12 rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl border-dashed">
+            <div className="text-center py-12 rounded-2xl border border-line shadow-card bg-surface border-dashed">
               <p className="text-sm text-fg-muted">
                 {data.students.length === 0
                   ? 'Aún no hay estudiantes inscritos en esta clase.'
@@ -241,9 +241,9 @@ export default function ProgressClient({
               </p>
             </div>
           ) : (
-            <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl overflow-hidden">
+            <div className="rounded-2xl border border-line shadow-card bg-surface overflow-hidden">
               {/* Header de columnas */}
-              <div className="hidden md:grid grid-cols-12 gap-2 px-4 py-2.5 border-b border-line-strong bg-surface text-[10px] font-semibold text-fg-muted uppercase tracking-wider">
+              <div className="hidden md:grid grid-cols-12 gap-2 px-4 py-2.5 border-b border-line-strong bg-surface text-[10px] font-semibold text-fg-muted">
                 <Th label="Estudiante" k="fullName" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} className="col-span-5" />
                 <Th label="Completados" k="modulesCompleted" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} className="col-span-2 text-center" />
                 <Th label="Score" k="avgScore" sortKey={sortKey} sortDir={sortDir} onClick={toggleSort} className="col-span-1 text-center" />
@@ -310,7 +310,7 @@ function ConceptBreach({ conceptGap }: { conceptGap: ConceptGapData | null }) {
   const topCritical = groups.critical[0] ?? groups.important[0] ?? null;
 
   return (
-    <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5 space-y-5">
+    <div className="rounded-2xl border border-line shadow-card bg-surface p-5 space-y-5">
       <h3 className="text-fg font-semibold">Brecha de Conocimiento de la Clase</h3>
 
       {(['critical', 'important', 'good'] as ConceptSeverity[]).map((sev) =>
@@ -426,7 +426,7 @@ function StudentPerformance({
   };
 
   return (
-    <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5 space-y-4">
+    <div className="rounded-2xl border border-line shadow-card bg-surface p-5 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h3 className="text-fg font-semibold">Desempeño Individual</h3>
         <div className="flex gap-2 flex-wrap">
@@ -569,7 +569,7 @@ function ConceptStudentMatrix({ conceptGap }: { conceptGap: ConceptGapData | nul
   }
 
   return (
-    <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5 space-y-4">
+    <div className="rounded-2xl border border-line shadow-card bg-surface p-5 space-y-4">
       <div className="flex items-center justify-between flex-wrap gap-2">
         <h3 className="text-fg font-semibold">Matriz Concepto-Estudiante</h3>
         <div className="flex items-center gap-2">
@@ -642,7 +642,7 @@ function ConceptStudentMatrix({ conceptGap }: { conceptGap: ConceptGapData | nul
 
 function EmptyConceptState() {
   return (
-    <div className="text-center py-12 rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl border-dashed">
+    <div className="text-center py-12 rounded-2xl border border-line shadow-card bg-surface border-dashed">
       <AlertTriangle className="w-6 h-6 text-fg-muted mx-auto mb-2" />
       <p className="text-sm text-fg-muted">
         Todavía no hay suficientes intentos de preguntas registrados para esta clase.
@@ -668,8 +668,8 @@ function StatCard({
   value: string;
 }) {
   return (
-    <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-3">
-      <div className="flex items-center gap-2 text-[10px] uppercase tracking-wider text-fg-muted">
+    <div className="rounded-2xl border border-line shadow-card bg-surface p-3">
+      <div className="flex items-center gap-2 text-[10px] text-fg-muted">
         {icon}
         {label}
       </div>
@@ -773,7 +773,7 @@ function StudentRowView({
             <Sparkline data={s.weeklyActivity} />
             {details.length > 0 ? (
               <div className="text-xs space-y-1">
-                <div className="text-[10px] uppercase tracking-wider text-fg-muted mb-1">
+                <div className="text-[10px] text-fg-muted mb-1">
                   Detalle por módulo
                 </div>
                 {details.map((d, i) => (
@@ -782,7 +782,7 @@ function StudentRowView({
                     className="flex items-center justify-between gap-2 py-1 border-b border-line-strong last:border-0"
                   >
                     <span className="text-fg-muted truncate">{d.moduleTitle}</span>
-                    <span className="text-fg-muted text-[10px] uppercase tracking-wider">
+                    <span className="text-fg-muted text-[10px]">
                       {d.status}
                     </span>
                     <span className="text-primary-text font-mono text-xs">
@@ -814,7 +814,7 @@ function Sparkline({ data }: { data: { weekStart: string; minutes: number }[] })
 
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider text-fg-muted mb-1">
+      <div className="text-[10px] text-fg-muted mb-1">
         Actividad últimas {data.length} semanas (min)
       </div>
       <svg

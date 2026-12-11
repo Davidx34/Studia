@@ -147,7 +147,7 @@ export default function ObjectivesClient({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5 flex items-start gap-4 flex-wrap">
+      <div className="rounded-2xl border border-line shadow-card bg-surface p-5 flex items-start gap-4 flex-wrap">
         <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0">
           <Target className="w-5 h-5 text-primary-text" />
         </div>
@@ -227,7 +227,7 @@ export default function ObjectivesClient({
       )}
 
       {judgeSummary && (
-        <div className="rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl p-4 text-sm text-fg-muted space-y-2">
+        <div className="rounded-xl border border-line shadow-card bg-surface p-4 text-sm text-fg-muted space-y-2">
           <p className="font-medium text-fg">
             Juez: {judgeSummary.approved} aprobadas · {judgeSummary.rejected} rechazadas · {judgeSummary.humanReview} a revisión
             {judgeSummary.judgeUnavailable > 0 && ` (${judgeSummary.judgeUnavailable} sin poder evaluar, mandadas a revisión)`}
@@ -463,7 +463,7 @@ function ObjectiveCard({
   }
 
   return (
-    <div className="rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl overflow-hidden">
+    <div className="rounded-xl border border-line shadow-card bg-surface overflow-hidden">
       <button
         onClick={onToggle}
         className="w-full flex items-start gap-3 p-4 text-left hover:bg-surface-2/40 transition"
@@ -471,13 +471,13 @@ function ObjectiveCard({
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <h3 className="text-sm font-semibold text-fg">{objective.title}</h3>
-            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
               {modules.length} {modules.length === 1 ? 'módulo' : 'módulos'}
             </span>
-            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
               Dif {objective.difficulty_level}
             </span>
-            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
               {objective.expected_duration_weeks} sem
             </span>
           </div>
@@ -635,11 +635,11 @@ function ModuleConfigRow({
         <div className="flex items-center gap-2 flex-wrap">
           <h4 className="text-sm font-medium text-fg">{module.title}</h4>
           {hasMaterial ? (
-            <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-success/15 text-success border border-success/30">
+            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-success/15 text-success border border-success/30">
               ✓ Con material
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-accent/15 text-accent-text border border-accent/30">
+            <span className="inline-flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded bg-accent/15 text-accent-text border border-accent/30">
               <Clock className="w-2.5 h-2.5" /> Esperando material
             </span>
           )}

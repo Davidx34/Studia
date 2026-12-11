@@ -37,7 +37,7 @@ export default async function TeacherContentPage() {
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-3xl font-bold text-fg">Contenido</h1>
+          <h1 className="text-2xl font-bold text-fg">Contenido</h1>
           <p className="text-fg-muted mt-1">
             {modules?.length || 0} módulos creados
           </p>
@@ -53,7 +53,7 @@ export default async function TeacherContentPage() {
 
       {/* Empty state */}
       {(!modules || modules.length === 0) && (
-        <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-12 text-center">
+        <div className="rounded-2xl border border-line shadow-card bg-surface p-12 text-center">
           <BookOpen className="w-12 h-12 text-fg-muted mx-auto mb-3" />
           <h3 className="font-semibold text-fg mb-1">Aún no has creado contenido</h3>
           <p className="text-sm text-fg-muted mb-4">
@@ -85,7 +85,7 @@ export default async function TeacherContentPage() {
                 {mods.map((m) => (
                   <div
                     key={m.id}
-                    className="rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl p-4 hover:border-primary/40 transition group"
+                    className="rounded-xl border border-line shadow-card bg-surface p-4 hover:border-primary/40 transition group"
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
                       <h3 className="font-semibold text-fg text-sm leading-snug">{m.title}</h3>
