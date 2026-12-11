@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Resumen } from '@/lib/academico/estudiante';
-import { fichaEstudiante, limpiar, misTemas, necesitaAdulto, personasMias, type Intento } from './asistente';
+import { fichaEstudiante, limpiar, misTemas, necesitaAdulto, personasMias, tipoDeRiesgo, type Intento } from './asistente';
 
 const escuela: Resumen = {
   yo: { id: 'x', nombre: 'Rojas Pérez Valentina', grupo: '6.º A', grado: 6, nota_aprobacion: 60, anio: 2027, institucion: { id: 'i', nombre: 'Colegio', color: null, logo_url: null } },
@@ -32,6 +32,14 @@ describe('ficha de Toñito', () => {
     const i = (q: string, tag: string, ok: boolean, dia: number): Intento => ({ question_id: q, module_id: 'm', concept_tag: tag, was_correct: ok, attempted_at: `2026-12-0${dia}T10:00:00Z` });
     const t = misTemas([i('a', 'x', false, 1), i('a', 'x', true, 2), i('b', 'x', true, 1), i('c', 'x', true, 1), i('d', 'y', false, 1), i('e', 'y', false, 1), i('f', 'y', true, 1)], new Map([['y', 'Fracciones']]));
     expect(t.map((x) => [x.nombre, x.primero, x.ahora])).toEqual([['Fracciones', 33, 33], ['x', 67, 100]]);
+  });
+
+  it('dice de que tipo es el riesgo', () => {
+    expect(tipoDeRiesgo('quiero morirme')).toBe('hacerse daño o no querer vivir');
+    expect(tipoDeRiesgo('en mi casa me pegan')).toBe('maltrato en casa o en otro lugar');
+    expect(tipoDeRiesgo('un adulto abusa de mí')).toBe('abuso');
+    expect(tipoDeRiesgo('me esta amenazando un compañero')).toBe('amenazas');
+    expect(tipoDeRiesgo('explícame las fracciones')).toBe(null);
   });
 
   it('reconoce cuando hace falta un adulto', () => {

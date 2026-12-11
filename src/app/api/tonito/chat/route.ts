@@ -5,7 +5,7 @@ import { QUOTA_POLICIES, consumeQuota, quotaDeniedBody } from '@/lib/security/ra
 import { preguntarGroq, type Turno } from '@/lib/soi/asistente';
 import type { Resumen } from '@/lib/academico/estudiante';
 import type { ComunicadoEstudiante } from '@/lib/academico/permisos';
-import { conNombre, fichaEstudiante, limpiar, MENSAJE_ADULTO, misTemas, necesitaAdulto, personasMias, SISTEMA_TONITO, type Intento } from '@/lib/tonito/asistente';
+import { conNombre, fichaEstudiante, limpiar, MENSAJE_ADULTO, misTemas, necesitaAdulto, personasMias, SISTEMA_TONITO, tipoDeRiesgo, type Intento } from '@/lib/tonito/asistente';
 
 // Chat de Toñito con los datos del propio estudiante. Todo se LEE con su sesion (los mismos permisos que en pantalla). Solo Groq.
 export const maxDuration = 30;
@@ -37,10 +37,17 @@ export async function POST(req: NextRequest) {
     const guardar = (role: 'user' | 'tonito', message: string) => db.from('tonito_conversations').insert({ user_id: user.id, module_id: moduleId, role, message, interaction_type: 'chat' });
 
     // Antes que nada: lo que pide un adulto no se manda a la IA ni se frena por cupo.
-    if (necesitaAdulto(mensaje)) {
+    const riesgo = tipoDeRiesgo(mensaje);
+    if (riesgo) {
       const respuesta = conNombre(MENSAJE_ADULTO, nombre);
       await guardar('user', mensaje);
       await guardar('tonito', respuesta);
+      // Aviso a orientacion (una remision en Psicorientacion). Si falla, el estudiante igual recibe su mensaje.
+      try {
+        if (hasServiceRoleKey()) await (createAdminSupabase() as any).rpc('escolar_aviso_riesgo', { p_usuario: user.id, p_categoria: riesgo });
+      } catch (e) {
+        console.error('[TONITO_AVISO_RIESGO]', (e as Error).message.slice(0, 200));
+      }
       return eventos(respuesta);
     }
 
