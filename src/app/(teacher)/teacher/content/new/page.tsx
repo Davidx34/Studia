@@ -131,7 +131,7 @@ export default function NewModuleWizard() {
       </Link>
 
       <div>
-        <h1 className="text-3xl font-bold text-fg">Crear módulo</h1>
+        <h1 className="text-2xl font-bold text-fg">Crear módulo</h1>
         <p className="text-fg-muted mt-1">Paso {step} de 3</p>
       </div>
 
@@ -158,7 +158,7 @@ export default function NewModuleWizard() {
                 ) : (
                   <Icon className="w-4 h-4 flex-shrink-0" />
                 )}
-                <span className="text-xs font-semibold uppercase tracking-wider truncate">
+                <span className="text-xs font-semibold truncate">
                   {s === 1 ? 'Información' : s === 2 ? 'Configuración' : 'IA Toñito'}
                 </span>
               </div>
@@ -168,7 +168,7 @@ export default function NewModuleWizard() {
       </div>
 
       {/* Contenido del paso */}
-      <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-6 space-y-5">
+      <div className="rounded-2xl border border-line shadow-card bg-surface p-6 space-y-5">
         {step === 1 && (
           <>
             <div>
@@ -309,7 +309,7 @@ export default function NewModuleWizard() {
             </div>
 
             <div>
-              <div className="text-xs font-semibold text-fg-muted uppercase tracking-wider mb-2">
+              <div className="text-xs font-semibold text-fg-muted mb-2">
                 💡 Plantillas sugeridas
               </div>
               <div className="space-y-2">

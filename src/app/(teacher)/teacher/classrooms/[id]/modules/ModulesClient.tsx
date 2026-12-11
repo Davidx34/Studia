@@ -91,7 +91,7 @@ export default function ModulesClient({
   return (
     <div className="space-y-6">
       {/* Header con CTA */}
-      <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5 flex items-start gap-4 flex-wrap">
+      <div className="rounded-2xl border border-line shadow-card bg-surface p-5 flex items-start gap-4 flex-wrap">
         <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center flex-shrink-0">
           <Map className="w-5 h-5 text-primary-text" />
         </div>
@@ -223,7 +223,7 @@ function ModuleRow({
   }
 
   return (
-    <div className="rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl p-4 flex items-start gap-3 group">
+    <div className="rounded-xl border border-line shadow-card bg-surface p-4 flex items-start gap-3 group">
       <div className="w-9 h-9 rounded-lg bg-surface-2 border border-line-strong flex items-center justify-center text-xs font-mono text-fg-muted flex-shrink-0">
         {(module.order_index ?? 0) + 1}
       </div>
@@ -231,14 +231,14 @@ function ModuleRow({
         <div className="flex items-center gap-2 flex-wrap">
           <h3 className="text-sm font-semibold text-fg">{module.title}</h3>
           {isAuto && (
-            <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-primary/15 text-primary-text border border-primary/30">
+            <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/15 text-primary-text border border-primary/30">
               IA
             </span>
           )}
-          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
             Dif {module.difficulty_level}
           </span>
-          <span className="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
+          <span className="text-[10px] px-1.5 py-0.5 rounded bg-surface-2 text-fg-muted border border-line-strong">
             {module.estimated_time_minutes} min
           </span>
         </div>

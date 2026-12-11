@@ -366,7 +366,7 @@ export default function MaterialUploader({ classroomId }: { classroomId: string 
           {progress.map((row, i) => (
             <div
               key={i}
-              className="rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl p-3"
+              className="rounded-xl border border-line shadow-card bg-surface p-3"
             >
               <div className="flex items-center gap-2 text-sm">
                 {row.status === 'done' ? (

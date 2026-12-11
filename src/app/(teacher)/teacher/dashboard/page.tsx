@@ -1,12 +1,13 @@
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
-import { AlertCircle, BookOpen, CheckCircle2, ClipboardCheck, Plus, Target, UserCheck, Users, type LucideIcon } from 'lucide-react';
+import { AlertCircle, BookOpen, CheckCircle2, ClipboardCheck, Plus, Target, UserCheck, Users } from 'lucide-react';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { profileStreak } from '@/lib/streak/status';
 import { buildAlerts, buildClassReport, isDemoClass, INACTIVE_DAYS } from '@/lib/teacher/attention';
 import { loadClassInput } from '@/lib/teacher/attentionLoad';
 import { classPath } from '@/lib/teacher/classNav';
 import AlertList from './AlertList';
+import { Cifra, Encabezado, Seccion } from '@/components/soi/Pagina';
 import InsightsPanel from './InsightsPanel';
 import { ActivityBars, TopicBars } from './charts';
 
@@ -74,9 +75,9 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
     .slice(0, 3);
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-3">
-        <h1 className="text-2xl font-bold text-fg">Panel del profesor</h1>
+    <div className="space-y-4">
+      <div className="space-y-3">
+        <Encabezado titulo="Panel del profesor" detalle="Qué necesita tu atención y los datos que lo explican." />
         <nav aria-label="Clases que se muestran" className="flex flex-wrap gap-2">
           {real.length > 1 && <Chip href="/teacher/dashboard" active={!selected} label={`Todas mis clases (${real.length})`} />}
           {classes.map((c) => (
@@ -87,13 +88,13 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
           <p className="text-sm text-fg-muted">Estás viendo datos de ejemplo o de prueba: no se mezclan con tus clases reales.</p>
         )}
         {truncated && <p role="status" className="text-sm text-accent-text">Hay demasiadas respuestas para leerlas todas: las cifras usan las más recientes.</p>}
-      </header>
+      </div>
 
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Stat icon={Users} label="Estudiantes" value={String(studentIds.length)} />
-        <Stat icon={UserCheck} label={`Activos en ${INACTIVE_DAYS} días`} value={`${active}`} note={studentIds.length ? `de ${studentIds.length}` : undefined} />
-        <Stat icon={Target} label="Aciertos" value={accuracy === null ? '—' : `${accuracy} %`} note={answers ? `${answers} preguntas respondidas` : 'sin respuestas aún'} />
-        <Stat icon={ClipboardCheck} label="Preguntas por revisar" value={String(pending)} />
+        <Cifra icono={Users} titulo="Estudiantes" valor={studentIds.length} />
+        <Cifra icono={UserCheck} tono="verde" titulo={`Activos en ${INACTIVE_DAYS} días`} valor={active} detalle={studentIds.length ? `de ${studentIds.length}` : undefined} />
+        <Cifra icono={Target} tono={accuracy !== null && accuracy < 60 ? 'rojo' : 'verde'} titulo="Aciertos" valor={accuracy === null ? '—' : `${accuracy} %`} detalle={answers ? `${answers} preguntas respondidas` : 'sin respuestas aún'} />
+        <Cifra icono={ClipboardCheck} tono={pending ? 'ambar' : 'azul'} titulo="Preguntas por revisar" valor={pending} />
       </dl>
 
       <section aria-labelledby="atencion" className="space-y-3">
@@ -114,14 +115,12 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
         <>
           {reports[0].topics.some((t) => t.weak) && <InsightsPanel key={single.id} classroomId={single.id} className={single.name} />}
           <div className="grid gap-4 lg:grid-cols-2">
-            <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-3">
-              <h2 className="text-base font-semibold text-fg">Aciertos por tema</h2>
+            <Seccion titulo="Aciertos por tema">
               <TopicBars topics={reports[0].topics} />
-            </section>
-            <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-3 self-start">
-              <h2 className="text-base font-semibold text-fg">Actividad de las últimas dos semanas</h2>
+            </Seccion>
+            <Seccion titulo="Actividad de las últimas dos semanas" className="self-start">
               <ActivityBars activity={reports[0].activity} />
-            </section>
+            </Seccion>
           </div>
         </>
       ) : (
@@ -146,8 +145,7 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
       )}
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-2 self-start">
-          <h2 className="text-base font-semibold text-fg">Rachas más largas</h2>
+        <Seccion titulo="Rachas más largas" className="self-start">
           {streaks.length === 0 ? (
             <p className="text-sm text-fg-muted">Aún nadie tiene una racha activa.</p>
           ) : (
@@ -162,12 +160,11 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
               ))}
             </ol>
           )}
-        </section>
+        </Seccion>
 
-        <section className="rounded-2xl border border-line bg-surface shadow-card p-4 space-y-3 self-start">
-          <h2 className="text-base font-semibold text-fg">Accesos rápidos</h2>
+        <Seccion titulo="Accesos rápidos" className="self-start">
           {single && (
-            <p className="text-sm text-fg-muted">
+            <p className="mb-3 text-sm text-fg-muted">
               Código para unirse a {single.name}: <code className="font-mono font-semibold text-primary-text">{single.joinCode}</code>
             </p>
           )}
@@ -177,7 +174,7 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
             <QuickLink href="/teacher/students" label="Estudiantes" />
             <QuickLink href="/teacher/content/new" label="Crear módulo" />
           </div>
-        </section>
+        </Seccion>
       </div>
     </div>
   );
@@ -202,18 +199,6 @@ function Chip({ href, active, label, demo }: { href: string; active: boolean; la
       {label}
       {demo && <span className="text-[11px] uppercase tracking-wide px-1.5 py-0.5 rounded-full border border-current">ejemplo</span>}
     </Link>
-  );
-}
-
-function Stat({ icon: Icon, label, value, note }: { icon: LucideIcon; label: string; value: string; note?: string }) {
-  return (
-    <div className="rounded-2xl border border-line bg-surface shadow-card p-4">
-      <dt className="flex items-center gap-2 text-xs font-medium text-fg-muted">
-        <Icon aria-hidden="true" className="w-4 h-4 text-primary-text" /> {label}
-      </dt>
-      <dd className="mt-2 text-2xl font-bold text-fg">{value}</dd>
-      {note && <dd className="text-xs text-fg-muted">{note}</dd>}
-    </div>
   );
 }
 

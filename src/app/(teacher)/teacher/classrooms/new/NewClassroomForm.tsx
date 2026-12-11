@@ -41,7 +41,7 @@ export default function NewClassroomForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-6 space-y-5"
+      className="rounded-2xl border border-line shadow-card bg-surface p-6 space-y-5"
     >
       {error && (
         <div className="flex items-start gap-2 p-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-sm">

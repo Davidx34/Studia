@@ -81,7 +81,7 @@ export default function ReviewClient({ classroomId, questions, calibration, flag
       {calibration && <JudgeAgreementCard c={calibration} />}
       {statsSummary && <FlaggedCard classroomId={classroomId} flagged={flagged} summary={statsSummary} />}
 
-      <div className="rounded-2xl border border-line shadow-card bg-surface backdrop-blur-xl p-5 flex items-start gap-4">
+      <div className="rounded-2xl border border-line shadow-card bg-surface p-5 flex items-start gap-4">
         <div className="w-10 h-10 rounded-xl bg-accent/15 border border-accent/30 flex items-center justify-center flex-shrink-0">
           <AlertTriangle className="w-5 h-5 text-accent-text" />
         </div>
@@ -109,7 +109,7 @@ export default function ReviewClient({ classroomId, questions, calibration, flag
             <h3 className="text-sm font-semibold text-fg-muted">{moduleTitle} ({qs.length})</h3>
             <div className="space-y-2">
               {qs.map((q) => (
-                <div key={q.id} className="rounded-xl border border-line shadow-card bg-surface backdrop-blur-xl p-4 space-y-2">
+                <div key={q.id} className="rounded-xl border border-line shadow-card bg-surface p-4 space-y-2">
                   <div className="flex items-start justify-between gap-4">
                     <div className="flex-1 min-w-0">
                       <p className="text-xs text-fg-muted uppercase tracking-wide">

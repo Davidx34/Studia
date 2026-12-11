@@ -22,7 +22,7 @@ export default async function NewClassroomPage() {
       </Link>
 
       <div>
-        <h1 className="text-3xl font-bold text-fg">Nueva clase</h1>
+        <h1 className="text-2xl font-bold text-fg">Nueva clase</h1>
         <p className="text-fg-muted mt-1">
           Crea una clase, invita estudiantes y sube material para que la IA
           arme un mapa de aprendizaje personalizado.
