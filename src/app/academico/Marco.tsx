@@ -67,7 +67,7 @@ const GRUPOS: { nombre: string; secciones: Seccion[] }[] = [
       { href: '/academico/tablero', nombre: 'Estado del colegio', icono: Gauge, roles: ['rector', 'coordinador'] },
       { href: '/academico/coordinacion', nombre: 'Seguimiento', icono: Radar, roles: ['rector', 'coordinador'] },
       { href: '/academico/trazabilidad', nombre: 'Trazabilidad', icono: Route, roles: ['rector', 'coordinador', 'docente'] },
-      { href: '/academico/panorama', nombre: 'Aprendizaje por grado', icono: GraduationCap, roles: ADMINISTRATIVOS },
+      { href: '/academico/panorama', nombre: 'Aprendizaje del colegio', icono: GraduationCap, roles: ADMINISTRATIVOS },
       { href: '/academico/consolidado', nombre: 'Consolidado', icono: Table2, roles: ADMINISTRATIVOS },
     ],
   },
