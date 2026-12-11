@@ -7,6 +7,7 @@ import { bajaron, cifrasDe, tarjetasCurso } from '@/lib/academico/inicio';
 import type { Nota } from '@/lib/academico/reporteGrafico';
 import { porcentaje, total, type FilaResumen, type Nivel } from '@/lib/academico/reportes';
 import { Caja, coma, Franja, Indicador, Lista, Niveles, Tendencia } from '../reportes/Bloques';
+import { Ficha } from '../reportes/Interactivo';
 
 const BOTON = 'inline-flex min-h-[40px] items-center rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-surface-2';
 
@@ -122,8 +123,9 @@ export function Docente({ filas, notas, antes, corte, maximo, niveles, periodo, 
         <Niveles notas={ahora} corte={corte} niveles={niveles} />
       </Caja>
       <Caja titulo="Promedio por periodo" detalle={curso ? 'de todos tus cursos' : undefined} ancho="medio">
-        <Tendencia serie={serie} />
+        <Tendencia serie={serie} corte={corte} />
       </Caja>
+      <Ficha />
     </div>
   );
 }

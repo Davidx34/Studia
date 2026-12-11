@@ -115,7 +115,7 @@ export const FIRMAS = 'Coordinación académica, Director(a) de grupo, Acudiente
 
 export const PLANTILLAS: Plantilla[] = [
   { nombre: 'Rendimiento general', detalle: 'Todo de un vistazo', bloques: ['ideas', 'cifras', 'distribucion', 'barras', 'tendencia', 'ranking', 'evolucion', 'niveles', 'calor', 'riesgo'] },
-  { nombre: 'Panel gráfico', detalle: 'Solo gráficas', bloques: ['cifras', 'distribucion', 'ranking', 'evolucion', 'calor'] },
+  { nombre: 'Panel gráfico', detalle: 'Solo gráficas', bloques: ['cifras', 'barras', 'tendencia', 'distribucion', 'ranking', 'evolucion', 'calor'] },
   { nombre: 'Consolidado por curso', detalle: 'Cursos y asignaturas cruzados', bloques: ['cifras', 'barras', 'calor', 'tabla', 'firmas'] },
   { nombre: 'Reprobación y riesgo', detalle: 'Quién necesita apoyo', bloques: ['ideas', 'cifras', 'niveles', 'riesgo'] },
   { nombre: 'Informe para acudientes', detalle: 'Claro y con firmas', bloques: ['cifras', 'tendencia', 'niveles', 'firmas'] },
@@ -155,4 +155,16 @@ export async function cargarNotasReporte(institucion: string, periodo: string): 
   if (error?.code === 'PGRST202') return cargarConsolidado(institucion, periodo);
   if (error) throw Object.assign(new Error(error.message), { code: error.code });
   return data as Consolidado;
+}
+
+/** Minimo, primer cuartil, mediana, tercer cuartil y maximo (interpolando). */
+export function cuartiles(valores: readonly number[]): [number, number, number, number, number] | null {
+  if (!valores.length) return null;
+  const v = [...valores].sort((a, b) => a - b);
+  const en = (t: number) => {
+    const p = (v.length - 1) * t;
+    const i = Math.floor(p);
+    return Math.round((v[i] + ((v[i + 1] ?? v[i]) - v[i]) * (p - i)) * 10) / 10;
+  };
+  return [en(0), en(0.25), en(0.5), en(0.75), en(1)];
 }

@@ -9,6 +9,7 @@ import { nombreGrupo } from '@/lib/academico/notas';
 import { filtrar, type Nota } from '@/lib/academico/reporteGrafico';
 import { asistenciaDe, cargarTablero, prioridades, type Tablero } from '@/lib/academico/tablero';
 import { Barras, Caja, Calor, coma, Indicador, Lista, Tendencia } from '../reportes/Bloques';
+import { Ficha } from '../reportes/Interactivo';
 import { Detalle } from './Comunes';
 
 export interface PropsDireccion {
@@ -94,7 +95,7 @@ export function Direccion({ institucion, periodo, notas, antes, corte, maximo, s
         <Barras notas={ahora} por={comparar} corte={corte} maximo={maximo} abrir={setAbierto} />
       </Caja>
       <Caja titulo="Promedio por periodo" detalle={grado === null ? undefined : 'todos los grados'} ancho="medio">
-        <Tendencia serie={serie} />
+        <Tendencia serie={serie} corte={corte} />
       </Caja>
       <Caja titulo="Dónde está la dificultad" detalle="En rojo, por debajo de la nota para aprobar">
         <Calor notas={ahora} por={comparar} corte={corte} maximo={maximo} />
@@ -147,6 +148,7 @@ export function Direccion({ institucion, periodo, notas, antes, corte, maximo, s
       </Caja>
 
       {abierto && <Detalle titulo={`Estudiantes de ${abierto}`} notas={ahora.filter((x) => comparar(x) === abierto)} corte={corte} cerrar={() => setAbierto(null)} />}
+      <Ficha />
     </div>
   );
 }
