@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CambiarRol } from '@/components/ui/CambiarRol';
+import { AccesoCorreo } from '@/components/correo/AccesoCorreo';
 import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { categoria, NIVELES } from '@/lib/academico/colores';
@@ -57,6 +58,7 @@ export default function FamiliaPage() {
             <p className="text-lg font-bold leading-tight">{hijo?.institucion.nombre ?? 'Portal de familias'}</p>
             <p className="text-xs text-fg-muted">Portal de familias · Stud.ia</p>
           </div>
+          <AccesoCorreo />
           <CambiarRol />
           <ThemeToggle porDefecto="light" />
           <LogoutButton />

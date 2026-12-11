@@ -3,6 +3,7 @@
 import { usePathname } from 'next/navigation';
 import { BookOpen, ClipboardList, Home, Users } from 'lucide-react';
 import { LogoutButton } from '@/components/LogoutButton';
+import { AccesoCorreo } from '@/components/correo/AccesoCorreo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Estructura, type GrupoMenu } from '@/components/soi/Estructura';
 import { useColegio } from '@/components/colegio/Colegio';
@@ -38,6 +39,7 @@ export function TeacherShell({ user, children, pathname: pathnameProp }: { user:
       activo={(href) => pathname === href || pathname.startsWith(href + '/')}
       acciones={
         <>
+          <AccesoCorreo />
           <ThemeToggle porDefecto="light" />
           <LogoutButton />
         </>

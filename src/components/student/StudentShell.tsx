@@ -6,6 +6,7 @@ import { Home, Map as MapIcon, School, Trophy } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { LogoutButton } from '@/components/LogoutButton';
 import { SoundToggle } from '@/components/SoundToggle';
+import { AccesoCorreo } from '@/components/correo/AccesoCorreo';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { cn } from '@/components/ui/cn';
 import { isThemedStudentRoute } from '@/lib/design/themedRoutes';
@@ -103,6 +104,7 @@ export function StudentShell({ user, children, pathname: pathnameProp }: { user:
 
           <div className="flex items-center gap-2 sm:gap-3">
             {themed && <ThemeToggle className="hidden sm:inline-flex" />}
+            {enColegio && <AccesoCorreo className={themed ? '' : 'border-white/20 text-white'} />}
             <SoundToggle />
             <div className="hidden lg:block text-right leading-tight">
               <p className={cn('text-sm', themed ? 'text-fg-muted' : 'text-white/50')}>{user?.email}</p>
