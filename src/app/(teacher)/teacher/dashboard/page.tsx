@@ -9,6 +9,8 @@ import { classPath } from '@/lib/teacher/classNav';
 import AlertList from './AlertList';
 import { Cifra, Encabezado, Seccion } from '@/components/soi/Pagina';
 import InsightsPanel from './InsightsPanel';
+import ProcesoClase from './ProcesoClase';
+import { procesoDeClase } from '@/lib/teacher/proceso';
 import { ActivityBars, TopicBars } from './charts';
 
 // El inicio del profesor: que necesita su atencion hoy y los datos que lo explican. Todo se lee con su sesion (RLS).
@@ -52,6 +54,9 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
 
   const now = new Date();
   const reports = loaded.map((l) => buildClassReport(l.input, now));
+  // Con una sola clase elegida, los temas llevan el nombre del concepto; si no se puede leer, se usa la etiqueta.
+  const conceptos = single ? (await supabase.from('classroom_concepts').select('tag, label').eq('classroom_id', single.id)).data : null;
+  const procesos = loaded.map((l) => procesoDeClase(l.input, now, new Map((conceptos ?? []).map((c: { tag: string; label: string }) => [c.tag, c.label]))));
   const truncated = loaded.some((l) => l.truncated);
 
   const hardestIds = reports.flatMap((r) => r.topics.filter((t) => t.weak).flatMap((t) => t.hardest.map((q) => q.questionId)));
@@ -113,6 +118,7 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
 
       {single ? (
         <>
+          <ProcesoClase proceso={procesos[0]} />
           {reports[0].topics.some((t) => t.weak) && <InsightsPanel key={single.id} classroomId={single.id} className={single.name} />}
           <div className="grid gap-4 lg:grid-cols-2">
             <Seccion titulo="Aciertos por tema">
@@ -129,13 +135,18 @@ export default async function TeacherDashboardPage({ searchParams }: { searchPar
             Tus clases
           </h2>
           <ul className="grid gap-3 md:grid-cols-2">
-            {reports.map((r) => (
+            {reports.map((r, i) => (
               <li key={r.id}>
                 <Link href={`/teacher/dashboard?clase=${r.id}`} className="block h-full rounded-2xl border border-line bg-surface shadow-card p-4 transition hover:border-line-strong motion-reduce:transition-none">
                   <span className="block text-sm font-semibold text-fg">{r.name}</span>
                   <span className="block mt-1 text-sm text-fg-muted">
                     {r.students} estudiantes · {r.activeStudents} activos · {r.accuracyPct === null ? 'sin respuestas' : `${r.accuracyPct} % de aciertos`}
                   </span>
+                  {procesos[i].conDatos > 0 && (
+                    <span className="block mt-1 text-sm text-fg-muted">
+                      Al primer intento {procesos[i].inicial} % → ahora <b className="text-fg">{procesos[i].dominio} %</b> · {procesos[i].atascados} se atascan · {procesos[i].pocos} practican poco
+                    </span>
+                  )}
                   <span className="block mt-2 text-sm font-semibold text-primary-text">Ver detalle y pedir ideas a la IA</span>
                 </Link>
               </li>
