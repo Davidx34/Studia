@@ -75,7 +75,7 @@ export async function analyzeSource(kind: SourceKind, text: string, call: ModelC
   let unproven = 0;
   let excluded = 0;
 
-  // De seis en seis: como mucho dos tandas, para que cada llamada pueda esperar sin pasar del tope de la ruta.
+  // De seis en seis (hasta seis tandas): las llamadas de una tanda van juntas y el plazo de la ruta (creationCaller) corta lo que no alcance, avisando de lo que no se leyo.
   for (let i = 0; i < blocks.length; i += 6) {
     const replies = await Promise.all(
       blocks.slice(i, i + 6).map(async (block) => {

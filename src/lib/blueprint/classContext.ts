@@ -33,7 +33,7 @@ export async function loadClassContext(db: any, classroomId: string): Promise<Cl
   for (const s of sources ?? []) {
     if (s.kind === 'guide') {
       const a = parseAnalysis('guide', s.analysis);
-      if (a && a.kind === 'guide') guideTopics = uniq(a.topics.map((t) => t.title), 40);
+      if (a && a.kind === 'guide') guideTopics = uniq(a.topics.map((t) => t.title), 150);
     } else if (s.kind === 'final_exam') {
       const a = parseAnalysis('final_exam', s.analysis);
       if (a && a.kind === 'final_exam') examTopics = uniq(a.items.map((i) => i.topic || i.statement), 40);

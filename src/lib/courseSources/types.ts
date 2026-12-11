@@ -40,8 +40,8 @@ export const SOURCE_LIMITS = {
   maxChars: 200_000,
   maxFileBytes: 4 * 1024 * 1024, // el cuerpo de una funcion de Vercel no admite mucho mas
   blockChars: 6000,
-  maxBlocks: 12,
-  maxEntries: 120,
+  maxBlocks: 36, // 36 x 6000 = 216 000: cabe todo el texto permitido (una guia de un año con los tres periodos)
+  maxEntries: 300,
   title: 160,
   detail: 400,
   statement: 1500,
