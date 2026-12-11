@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Accessibility, Award, Gauge, BarChart3, Contact, Inbox, Radar, Route, DoorOpen, Send, Layers, CalendarCheck, CalendarDays, ClipboardList, Eye, FileText, GraduationCap, HeartHandshake, Home, Megaphone, RotateCcw, MessageSquare, Settings, UserCog, Table2, Target, UserRound, Users } from 'lucide-react';
 import { CambiarRol } from '@/components/ui/CambiarRol';
+import { AccesoCorreo } from '@/components/correo/AccesoCorreo';
 import { LogoutButton } from '@/components/LogoutButton';
 import { ThemeToggle } from '@/components/ui/ThemeToggle';
 import { Estructura, type GrupoMenu } from '@/components/soi/Estructura';
@@ -137,6 +138,7 @@ export function Marco({ children }: { children: React.ReactNode }) {
           <Link href="/teacher/dashboard" className="inline-flex min-h-[44px] items-center rounded-lg border border-line-strong px-3 text-sm font-medium hover:bg-surface-2">
             Ir a aprendizaje
           </Link>
+          <AccesoCorreo />
           <CambiarRol />
           <ThemeToggle porDefecto="light" />
           <LogoutButton />
