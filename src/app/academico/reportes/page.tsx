@@ -6,11 +6,12 @@ import { Fragment, useEffect, useRef, useState } from 'react';
 import { agruparPor, BLOQUES, FIRMAS, PLANTILLAS, aplanar, cargarNotasReporte, conclusiones, filtrar, leerPlantillas, pctReprobadas, porEstudiante, promedio, type Bloque, type Nota, type Plantilla } from '@/lib/academico/reporteGrafico';
 import { aCsv } from '@/lib/academico/reportes';
 import { useColegio } from '../Marco';
-import { Barras, Caja, Calor, Distribucion, Indicador, Lista, Niveles, Tabla, Tendencia, tonos } from './Bloques';
+import { Barras, Caja, Calor, Dispersion, Distribucion, Indicador, Lista, Niveles, Tabla, Tendencia, tonos } from './Bloques';
 import { Cambios, Evolucion, Ranking, ROJO, VERDE, AMBAR } from './Graficos';
 import { borrarPlantilla, cargarComplementos, cargarDias, cargarExtras, compartirPlantilla, filtrarFilas, matriz, type Complementos, type Extras, type FilaDia, type PlantillaColegio } from '@/lib/academico/reporteCompleto';
 import { Actividades, Constancias, Dias } from './Mas';
 import { hoyColombia } from '@/lib/academico/asistencia';
+import { Ficha, ProveedorExplorar, type Explorar } from './Interactivo';
 import { Acumulado, Asistencia, Consolidado, CuadroHonor, Desempeno, Observador, Perdidas, Recuperaciones } from './Detallados';
 
 const CAMPO = 'min-h-[44px] w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg';
@@ -49,7 +50,7 @@ export default function ReportesPage() {
   const [dias, setDias] = useState<{ de: string; filas: FilaDia[] | null; fallo: string }>({ de: '', filas: null, fallo: '' });
   const [nombreNueva, setNombreNueva] = useState('');
   const [carga, setCarga] = useState<Carga>({ de: '', porPeriodo: null, parcial: false, fallo: '' });
-  const [detalle, setDetalle] = useState('');
+  const [detalle, setDetalle] = useState<{ titulo: string; notas: readonly Nota[] } | null>(null);
   const dialogo = useRef<HTMLDialogElement>(null);
   const periodo = institucion.periodos.find((p) => p.id === periodoId) ?? institucion.periodos[0];
   const llave = `soi-plantillas-reporte:${institucion.id}:${usuario}`;
@@ -193,6 +194,18 @@ export default function ReportesPage() {
     URL.revokeObjectURL(enlace.href);
   };
 
+  const abrirGrupo = (clave: string) => setDetalle({ titulo: clave, notas: notas.filter((x) => comparar(x) === clave) });
+  const explorar: Explorar = {
+    estudiantes: (titulo, suyas) => setDetalle({ titulo, notas: suyas }),
+    filtrar: (campo, valor) => (campo === 'asignatura' ? setAsignatura(valor) : campo === 'curso' ? setCurso(valor) : setGrado(Number(valor))),
+  };
+  const filtros = [
+    elGrado !== null && { nombre: `Grado ${elGrado}.º`, quitar: () => setGrado(null) },
+    elCurso && { nombre: `Curso ${elCurso}`, quitar: () => setCurso('') },
+    laAsignatura && { nombre: laAsignatura, quitar: () => setAsignatura('') },
+    corte !== corteBase && { nombre: `Aprueba con ${corte}`, quitar: () => setCorte(corteBase) },
+  ].filter((f): f is { nombre: string; quitar: () => void } => !!f);
+
   const tono = tonos(asignaturas, colegio?.areas ?? {});
   const delColegio: PlantillaColegio[] = colegio?.plantillas ?? [];
   const esElegida = (p: Plantilla) => p.nombre === elegida.nombre && p.detalle === elegida.detalle;
@@ -227,20 +240,29 @@ export default function ReportesPage() {
       case 'barras':
         return (
           <Caja titulo={porGrado ? 'Promedio por grado' : 'Promedio por curso'} ancho={hay('tendencia') ? 'medio' : 'completo'}>
-            <Barras notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} abrir={setDetalle} niveles={niveles} />
+            <Barras notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} abrir={abrirGrupo} niveles={niveles} />
           </Caja>
         );
       case 'tendencia':
         return (
           <Caja titulo="Tendencia" detalle="promedio por periodo" ancho={hay('barras') ? 'medio' : 'completo'}>
-            <Tendencia serie={serie.map((s) => ({ etiqueta: s.etiqueta, v: promedio(s.notas) }))} />
+            <Tendencia
+              corte={corte}
+              serie={serie.map((s) => ({ etiqueta: s.etiqueta, v: promedio(s.notas) }))}
+              grupos={Array.from(new Set(notas.map(comparar))).sort((a, b) => a.localeCompare(b, 'es', { numeric: true })).map((g) => ({ nombre: g, valores: serie.map((s) => promedio(s.notas.filter((x) => comparar(x) === g))) }))}
+            />
           </Caja>
         );
       case 'distribucion':
         return (
-          <Caja titulo="Cómo se reparten las notas">
-            <Distribucion notas={notas} corte={corte} maximo={institucion.escala_max} niveles={niveles} />
-          </Caja>
+          <>
+            <Caja titulo="Cómo se reparten las notas">
+              <Distribucion notas={notas} corte={corte} maximo={institucion.escala_max} niveles={niveles} />
+            </Caja>
+            <Caja titulo={`Qué tan parejo va cada ${porGrado ? 'grado' : 'curso'}`} detalle="promedio de cada estudiante">
+              <Dispersion notas={notas} por={comparar} corte={corte} maximo={institucion.escala_max} />
+            </Caja>
+          </>
         );
       case 'ranking': {
         const media = agruparPor(notas, (x) => x.asignatura).map((g) => ({ nombre: g.clave, valor: promedio(g.notas) as number, color: tono(g.clave) }));
@@ -249,7 +271,7 @@ export default function ReportesPage() {
         return (
           <>
             <Caja titulo="Ranking de asignaturas" detalle="mismo color, misma área" ancho={cambios.length ? 'medio' : 'completo'}>
-              <Ranking filas={[...media].sort((a, b) => b.valor - a.valor)} maximo={institucion.escala_max} corte={corte} />
+              <Ranking filas={media} maximo={institucion.escala_max} corte={corte} elegir={laAsignatura ? undefined : setAsignatura} />
             </Caja>
             {cambios.length > 0 && (
               <Caja titulo="Qué subió y qué bajó" detalle="frente al periodo anterior" ancho="medio">
@@ -565,12 +587,26 @@ export default function ReportesPage() {
           {lista && actual?.parcial && <p className="text-sm text-fg-muted">Incluye solo las asignaturas y los cursos a tu cargo.</p>}
           {lista && notas.length === 0 && <p className="rounded-xl border border-line bg-surface p-6 text-center">No hay notas con estos filtros.</p>}
 
+          {filtros.length > 0 && (
+            <p className="flex flex-wrap items-center gap-2 text-xs print:hidden">
+              <span className="text-fg-muted">Filtrando:</span>
+              {filtros.map((f) => (
+                <button key={f.nombre} type="button" onClick={f.quitar} aria-label={`Quitar filtro ${f.nombre}`} className="min-h-[28px] rounded-full border border-primary bg-primary/10 px-3 font-medium text-primary-text">
+                  {f.nombre} ✕
+                </button>
+              ))}
+            </p>
+          )}
+
           {lista && notas.length > 0 && (
+            <ProveedorExplorar value={explorar}>
             <div className="grid gap-3 lg:grid-cols-12 print:block print:space-y-3">
               {bloques.map((b) => (
                 <Fragment key={b}>{pintar(b)}</Fragment>
               ))}
             </div>
+            <Ficha />
+            </ProveedorExplorar>
           )}
           {nota && <p className="whitespace-pre-wrap border-t border-line pt-2 text-xs text-fg-muted">{nota}</p>}
           {/* Papel blanco: sin esto, el fondo de la aplicacion puede salir en la hoja. */}
@@ -578,12 +614,12 @@ export default function ReportesPage() {
         </article>
       </div>
 
-      <dialog ref={dialogo} onClose={() => setDetalle('')} aria-label={`Estudiantes de ${detalle}`} className="m-auto w-[min(40rem,94vw)] rounded-2xl border border-line bg-surface p-5 text-fg backdrop:bg-black/60">
+      <dialog ref={dialogo} onClose={() => setDetalle(null)} aria-label={`Estudiantes: ${detalle?.titulo ?? ''}`} className="m-auto w-[min(40rem,94vw)] rounded-2xl border border-line bg-surface p-5 text-fg backdrop:bg-black/60">
         {detalle && (
           <>
-            <h2 className="mb-2 text-lg font-semibold">{detalle}: de menor a mayor</h2>
+            <h2 className="mb-2 text-lg font-semibold">{detalle.titulo}: de menor a mayor</h2>
             <div className="max-h-[60vh] overflow-auto">
-              <Lista notas={notas.filter((x) => comparar(x) === detalle)} corte={corte} />
+              <Lista notas={detalle.notas} corte={corte} />
             </div>
             <button type="button" onClick={() => dialogo.current?.close()} className={`${BOTON} mt-3`}>
               Cerrar
