@@ -9,9 +9,9 @@ import { Send, X, Sparkles, Loader2 } from 'lucide-react';
 
 const QUICK_PROMPTS = [
   '¿Qué debo estudiar hoy?',
-  'Explícame fracciones',
   '¿Cómo va mi progreso?',
-  'Cuéntame un chiste',
+  '¿Cómo voy en mis notas?',
+  '¿Hay avisos del colegio?',
 ];
 
 export function TonitoChatWidget() {

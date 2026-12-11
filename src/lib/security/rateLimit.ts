@@ -43,6 +43,8 @@ export const QUOTA_POLICIES = {
   labDesign: { bucket: 'lab.design', rules: [{ seconds: 60, limit: 3 }] },
   // Preguntas al asistente del SOI.
   soiAsistente: { bucket: 'soi.chat', rules: [{ seconds: 60, limit: 8 }] },
+  // Preguntas del estudiante a Tonito.
+  tonitoChat: { bucket: 'tonito.chat', rules: [{ seconds: 60, limit: 10 }] },
 } as const satisfies Record<string, QuotaPolicy>;
 
 export type QuotaSource = 'db' | 'memory';

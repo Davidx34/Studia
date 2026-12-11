@@ -34,22 +34,26 @@ export async function streamChatWithTonito(
     return;
   }
 
-  const url = `${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/tonito-chat`;
+  const body = JSON.stringify({
+    message,
+    moduleId: options.moduleId,
+    history: options.history?.map((m) => ({ role: m.role, text: m.text })) || [],
+  });
 
   try {
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.access_token}`,
-        apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      },
-      body: JSON.stringify({
-        message,
-        moduleId: options.moduleId,
-        history: options.history?.map((m) => ({ role: m.role, text: m.text })) || [],
-      }),
-    });
+    let response = await fetch('/api/tonito/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+    // Mientras el servidor de la app no tenga la llave de Groq, se sigue usando la funcion anterior.
+    if (response.status === 503) {
+      response = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/functions/v1/tonito-chat`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+          apikey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        },
+        body,
+      });
+    }
 
     if (!response.ok) {
       const errText = await response.text();
