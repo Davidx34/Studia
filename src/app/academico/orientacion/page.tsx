@@ -9,6 +9,7 @@ import { useColegio } from '../Marco';
 type Estado = 'pendiente' | 'en_atencion' | 'cerrada';
 const NOMBRE: Record<Estado, string> = { pendiente: 'Pendiente', en_atencion: 'En atención', cerrada: 'Cerrada' };
 const TONO: Record<Estado, string> = { pendiente: 'bg-n2/15 text-n2', en_atencion: 'bg-n3/15 text-n3', cerrada: 'bg-n4/15 text-n4' };
+const AUTOMATICO = '[Aviso automático de Toñito]';
 const CAMPO = 'w-full rounded-xl border border-line bg-surface-2 px-3 py-2 text-base text-fg';
 const PRINCIPAL = 'min-h-[44px] rounded-xl bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-60';
 const cuando = (iso: string) => new Date(iso).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' });
@@ -133,7 +134,7 @@ function Remision({ r, orientador, recargar }: { r: Panel['remisiones'][number];
           <span className="font-semibold">{r.estudiante}</span>
           <span className="block text-xs text-fg-muted">
             {cuando(r.creada_en)}
-            {r.remitida_por ? ` · remitió ${r.remitida_por}` : ''} · {r.sesiones} sesiones
+            {r.motivo?.startsWith(AUTOMATICO) ? ' · aviso automático de Toñito' : r.remitida_por ? ` · remitió ${r.remitida_por}` : ''} · {r.sesiones} sesiones
           </span>
         </p>
         <span className={`rounded-lg px-2 py-1 text-xs font-bold ${TONO[r.estado]}`}>{NOMBRE[r.estado]}</span>
