@@ -1,11 +1,12 @@
 'use client';
 
-// Cruce con la app de aprendizaje: vincular la clase, ver que se ensena y como van, y proponer una actividad de la planilla.
+// Cruce con la app de aprendizaje: el analisis del proceso del curso y, en la otra pestana, el vinculo y la propuesta de nota.
 import { useCallback, useEffect, useState } from 'react';
 import { cargarAprendizaje, mensajeAprendizaje, proponerNotas, vincularClase, vincularEstudiante, type Aprendizaje } from '@/lib/academico/aprendizaje';
 import { guardarActividad, guardarNotas } from '@/lib/academico/datos';
 import { Selectores, useEleccion } from '../Eleccion';
 import { useColegio } from '../Marco';
+import { Proceso } from './Proceso';
 
 const CAMPO = 'min-h-[44px] w-full rounded-xl border border-line bg-surface-2 px-3 text-base text-fg';
 const BOTON = 'min-h-[44px] rounded-xl border border-line-strong px-4 text-sm font-medium hover:bg-surface-2';
@@ -16,12 +17,24 @@ export default function AprendizajePage() {
   const { institucion } = useColegio();
   const eleccion = useEleccion(institucion);
   const { asignacion, periodo } = eleccion;
+  const [vista, setVista] = useState<'proceso' | 'vinculo'>('proceso');
   if (!asignacion || !periodo) return <p className="rounded-xl border border-line bg-surface p-6 text-center">Todavía no tienes cursos asignados.</p>;
   return (
     <>
       <h1 className="text-2xl font-bold">Aprendizaje</h1>
       <Selectores eleccion={eleccion} />
-      <Contenido key={`${asignacion.id}.${periodo.id}`} asignacion={asignacion.id} periodo={periodo.id} periodoCerrado={periodo.cerrado} />
+      <div role="group" aria-label="Vista" className="flex flex-wrap gap-1">
+        {([['proceso', 'Análisis del proceso'], ['vinculo', 'Vínculo y notas']] as const).map(([v, nombre]) => (
+          <button key={v} type="button" aria-pressed={v === vista} onClick={() => setVista(v)} className={`min-h-[44px] rounded-xl border px-4 text-sm ${v === vista ? 'border-primary bg-primary/10 font-semibold text-primary-text' : 'border-line text-fg-muted'}`}>
+            {nombre}
+          </button>
+        ))}
+      </div>
+      {vista === 'proceso' ? (
+        <Proceso key={`${asignacion.id}.${periodo.id}`} asignacion={asignacion.id} periodo={periodo.id} />
+      ) : (
+        <Contenido key={`${asignacion.id}.${periodo.id}`} asignacion={asignacion.id} periodo={periodo.id} periodoCerrado={periodo.cerrado} />
+      )}
     </>
   );
 }
